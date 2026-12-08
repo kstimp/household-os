@@ -1,4 +1,11 @@
-from hub.finance import compute_kpis
+import json
+from datetime import date
+
+import pytest
+
+from hub.finance import DEFAULT_CADENCE_DAYS, ReconcilePlan, compute_kpis
+
+TODAY = date(2026, 10, 15)
 
 ACCOUNTS = [
     {"id": "chk", "name": "Checking", "offbudget": False, "closed": False},
@@ -31,8 +38,8 @@ MONTH = {"categoryGroups": [
 ]}
 
 
-def kpis():
-    return compute_kpis(ACCOUNTS, TXNS, MONTH, "2026-10")
+def kpis(plan=None):
+    return compute_kpis(ACCOUNTS, TXNS, MONTH, TODAY, plan or ReconcilePlan())
 
 
 def test_uncategorized_matches_actual_view():
@@ -51,13 +58,66 @@ def test_unreconciled_counts_open_on_budget_top_level_only():
     assert kpis()["unreconciled_transactions"] == 5
 
 
-def test_stalest_reconciliation_puts_never_first():
+def test_per_account_unreconciled_breakdown_sums_to_total():
     k = kpis()
-    assert k["stalest_reconciliation"] == {"account": "Visa", "last_reconciled": None}
-    assert k["accounts"][1] == {"account": "Checking", "last_reconciled": "2026-09-01"}
+    by_name = {a["account"]: a["unreconciled"] for a in k["accounts"]}
+    assert by_name == {"Checking": 4, "Visa": 1}
+    assert sum(by_name.values()) == k["unreconciled_transactions"]
+
+
+def test_default_plan_flags_stale_and_never_reconciled():
+    # Checking: last reconciled 2026-09-01, 44 days ago > 31. Visa: never, with pending txns.
+    k = kpis()
+    assert k["overdue_accounts"] == 2
+    assert k["most_overdue"]["account"] == "Visa"  # never-reconciled sorts first
+    chk = next(a for a in k["accounts"] if a["account"] == "Checking")
+    assert chk == {"account": "Checking", "unreconciled": 4, "last_reconciled": "2026-09-01",
+                   "days_since": 44, "cadence_days": DEFAULT_CADENCE_DAYS, "overdue": True}
+
+
+def test_plan_cadence_and_untracked_accounts():
+    plan = ReconcilePlan(default_days=31, accounts={"Checking": 60, "Visa": None})
+    k = kpis(plan)
+    assert k["overdue_accounts"] == 0
+    assert k["most_overdue"] is None
+    # Tracked-but-not-due first, untracked last.
+    assert [a["account"] for a in k["accounts"]] == ["Checking", "Visa"]
+    assert k["accounts"][1]["cadence_days"] is None
+
+
+def test_no_pending_transactions_is_never_overdue():
+    accounts = [{"id": "s", "name": "Savings", "offbudget": False, "closed": False}]
+    txns = {"s": [{"id": "x", "date": "2025-01-01", "category": "c", "reconciled": True}]}
+    k = compute_kpis(accounts, txns, MONTH, TODAY, ReconcilePlan())
+    assert k["accounts"][0]["days_since"] > 31
+    assert k["overdue_accounts"] == 0
+
+
+def test_plan_load_missing_file_uses_default(tmp_path):
+    assert ReconcilePlan.load(str(tmp_path / "nope.json")) == ReconcilePlan()
+
+
+def test_plan_load_file(tmp_path):
+    f = tmp_path / "plan.json"
+    f.write_text(json.dumps({"default_days": 14, "accounts": {"A": 90, "B": None}}))
+    plan = ReconcilePlan.load(str(f))
+    assert (plan.cadence("A"), plan.cadence("B"), plan.cadence("C")) == (90, None, 14)
+
+
+@pytest.mark.parametrize("bad", [0, -5, "30", 1.5, True])
+def test_plan_rejects_bad_days(bad):
+    with pytest.raises(ValueError):
+        ReconcilePlan.parse({"accounts": {"A": bad}})
 
 
 def test_no_open_accounts():
-    k = compute_kpis([], {}, {"categoryGroups": []}, "2026-10")
-    assert k["stalest_reconciliation"] is None
+    k = compute_kpis([], {}, {"categoryGroups": []}, TODAY, ReconcilePlan())
+    assert k["most_overdue"] is None
+    assert k["overdue_accounts"] == 0
     assert k["uncategorized_transactions"] == 0
+
+
+def test_example_plan_parses():
+    from pathlib import Path
+    example = Path(__file__).parent.parent / "reconcile-plan.example.json"
+    assert ReconcilePlan.load(str(example)).cadence("Cash - Vault") is None

@@ -46,7 +46,8 @@ def create_app(settings: config.Settings | None = None, start_workers: bool = Tr
                               settings.actual_sync_id, settings.actual_encryption_password)
         workers.append(PeriodicWorker(
             FINANCE_WORKER, settings.finance_interval_seconds,
-            lambda: database.save_budget_kpis(finance.refresh(client)), database,
+            lambda: database.save_budget_kpis(finance.refresh(client, settings.reconcile_plan_path)),
+            database,
         ))
     else:
         log.warning("ACTUAL_API_KEY / ACTUAL_BUDGET_SYNC_ID not set (hub.env); finance worker disabled")

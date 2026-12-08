@@ -1,0 +1,9 @@
+{
+  "default_days": 31,
+  "accounts": {
+    "SoFi Savings": 90,
+    "Ally Savings": 90,
+    "Fidelity HSA - Chelsea": 365,
+    "Cash - Vault": null
+  }
+}

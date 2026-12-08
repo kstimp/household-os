@@ -12,6 +12,7 @@ class Settings:
     actual_sync_id: str
     actual_encryption_password: str
     finance_interval_seconds: int
+    reconcile_plan_path: str
 
     @property
     def finance_configured(self) -> bool:
@@ -32,4 +33,5 @@ def load() -> Settings:
         actual_sync_id=_env("ACTUAL_BUDGET_SYNC_ID"),
         actual_encryption_password=_env("ACTUAL_BUDGET_ENCRYPTION_PASSWORD"),
         finance_interval_seconds=int(_env("FINANCE_INTERVAL_SECONDS", "900")),
+        reconcile_plan_path=_env("RECONCILE_PLAN_PATH", "reconcile-plan.json"),
     )

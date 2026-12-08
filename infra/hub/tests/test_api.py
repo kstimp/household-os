@@ -12,6 +12,7 @@ def settings(tmp_path, configured=True):
         actual_sync_id="s" if configured else "",
         actual_encryption_password="",
         finance_interval_seconds=900,
+        reconcile_plan_path="",
     )
 
 
