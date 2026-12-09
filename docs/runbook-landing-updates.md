@@ -1,9 +1,9 @@
 # Runbook: hub landing page deployment & updates
 
 **Stack:** Static page at `/opt/household-os/landing/public`, served by **Caddy's `file_server`** (no app container) from `/opt/household-os/actual/docker-compose.yml`
-**Served at:** the **apex** `stimpert.haus`, behind Cloudflare Access (Google SSO + family allowlist)
+**Served at:** the **apex** `example.com`, behind Cloudflare Access (Google SSO + family allowlist)
 **Data:** none (static). The Money card's budget KPIs are fetched from the Hub backend at `/api/budget/kpis` — see [`runbook-hub-updates.md`](runbook-hub-updates.md); without the Hub the card shows "Budget figures unavailable" and everything else works
-**Verify:** `docker compose logs caddy` shows the apex site bound; an authenticated browser load of `https://stimpert.haus` renders the hub
+**Verify:** `docker compose logs caddy` shows the apex site bound; an authenticated browser load of `https://example.com` renders the hub
 
 ---
 
@@ -79,7 +79,7 @@ The Caddyfile reads the apex site's address from `LANDING_HOST` in
 ssh root@$IP
 
 sed -i '/^LANDING_HOST=/d' /opt/household-os/actual/.env 2>/dev/null
-echo LANDING_HOST=stimpert.haus >> /opt/household-os/actual/.env
+echo LANDING_HOST=example.com >> /opt/household-os/actual/.env
 
 # Recreate Caddy so it picks up the new ../landing mount + the apex site block
 cd /opt/household-os/actual
@@ -94,7 +94,7 @@ The zone apex often already carries records Terraform does **not** manage here (
 provider's `MX`/`TXT`, a Cloudflare redirect rule, or a leftover placeholder `A`/`AAAA`).
 
 - `MX`/`TXT` are different record types and coexist fine with the new proxied `A` — leave them.
-- A **pre-existing apex `A`/`AAAA`** (or a redirect/Page Rule sending `stimpert.haus` elsewhere)
+- A **pre-existing apex `A`/`AAAA`** (or a redirect/Page Rule sending `example.com` elsewhere)
   will fight the new record. In the Cloudflare dashboard (DNS → Records), confirm the apex `A`
   now points at the VPS IP and is **Proxied** (orange cloud), and remove/disable any conflicting
   apex `A`/`AAAA` or apex redirect so this record is the one in effect.
@@ -140,14 +140,14 @@ scp -r infra\landing\* root@${IP}:/opt/household-os/landing/
 ### Verify
 ```bash
 # Unauthenticated: Cloudflare Access should return a 302 to the Google login (NOT the page).
-curl -sI https://stimpert.haus | grep -i location
+curl -sI https://example.com | grep -i location
 
-# Authenticated: open https://stimpert.haus in a browser signed in as an allowlisted
+# Authenticated: open https://example.com in a browser signed in as an allowlisted
 # family account → the hub renders, "Money"/"College Fund" link to their subdomains.
 ```
 If you get a TLS error at the origin, re-check that `landing-origin.pem/.key` landed in
 `/opt/household-os/actual/certs/` and that the Caddyfile apex line was actually rewritten
-(`grep '^stimpert.haus' /opt/household-os/actual/Caddyfile`).
+(`grep '^example.com' /opt/household-os/actual/Caddyfile`).
 
 ### Rollback
 The page has no data to restore — rollback is purely code (the budget KPIs live in the Hub, see `runbook-hub-updates.md`):

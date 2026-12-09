@@ -1,10 +1,10 @@
 # Runbook: Hub backend deployment & updates
 
 **Stack:** Python/FastAPI app at `/opt/household-os/hub` (built as the `hub` container in `/opt/household-os/actual/docker-compose.yml`)
-**Served at:** `https://stimpert.haus/api/*` — the apex, routed by Caddy, behind the apex's Cloudflare Access app
+**Served at:** `https://example.com/api/*` — the apex, routed by Caddy, behind the apex's Cloudflare Access app
 **Data:** `/mnt/data/hub/hub.db` (SQLite) — a cache of Actual plus worker heartbeats; safe to delete, rebuilt on the next worker run
 **Depends on:** the `actual-http-api` sidecar ([`install-actual-http-api.md`](install-actual-http-api.md))
-**Verify:** load `https://stimpert.haus/api/health` in a signed-in browser, or from the VPS see §3 (the container has no host port)
+**Verify:** load `https://example.com/api/health` in a signed-in browser, or from the VPS see §3 (the container has no host port)
 
 Why Python and why this shape: [ADR-0008](decisions/0008-hub-backend-python.md).
 
@@ -97,12 +97,12 @@ docker compose logs --tail=20 hub
 
 Check the route end-to-end through Caddy (from the VPS, bypassing Cloudflare):
 ```bash
-curl -sk --resolve stimpert.haus:443:127.0.0.1 https://stimpert.haus/api/health
+curl -sk --resolve example.com:443:127.0.0.1 https://example.com/api/health
 # Expect JSON with "finance": {... "last_error": null ...}. An empty 404 means Caddy is
 # still on the old config — re-run the reload above.
 ```
 
-Reload `https://stimpert.haus`: the Money card shows the four figures and "Updated N min ago".
+Reload `https://example.com`: the Money card shows the four figures and "Updated N min ago".
 
 ---
 
@@ -139,7 +139,7 @@ start it again.
 cd /opt/household-os/actual
 docker compose exec hub python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:8000/api/health').read().decode())"
 ```
-Unauthenticated from outside, `curl -sI https://stimpert.haus/api/health` should 302 to the
+Unauthenticated from outside, `curl -sI https://example.com/api/health` should 302 to the
 Google login (Cloudflare Access), not return JSON.
 
 ### Card footer states
@@ -207,9 +207,9 @@ often each one is expected to, in days; the "Reconcile due" tile counts accounts
 {
   "default_days": 31,
   "accounts": {
-    "Ally Savings": 90,
-    "Fidelity HSA - Chelsea": 365,
-    "Cash - Vault": null
+    "Savings": 90,
+    "HSA": 365,
+    "Cash": null
   }
 }
 ```

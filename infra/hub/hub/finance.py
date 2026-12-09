@@ -23,7 +23,7 @@ class ReconcilePlan:
     """How often each account is expected to be reconciled, in days.
 
     File format (JSON; see reconcile-plan.example.json):
-        {"default_days": 31, "accounts": {"Ally Savings": 90, "Cash - Vault": null}}
+        {"default_days": 31, "accounts": {"Savings": 90, "Cash": null}}
     An account not listed gets default_days; null means "don't track this account".
     """
     default_days: int | None = DEFAULT_CADENCE_DAYS
