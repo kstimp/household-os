@@ -244,8 +244,3 @@ Validate after editing:
 ```bash
 ssh root@$IP "python3 -m json.tool /mnt/data/hub/reconcile-plan.json > /dev/null && echo ok"
 ```
-
-This update also changes `docker-compose.yml` (the `RECONCILE_PLAN_PATH` variable). When you
-apply it, copy the compose file too and recreate the container:
-`scp infra/actual/docker-compose.yml root@$IP:/opt/household-os/actual/`, then
-`docker compose up -d hub`.
