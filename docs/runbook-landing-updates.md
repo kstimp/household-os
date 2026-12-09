@@ -17,8 +17,8 @@ Creates the apex A record, the Zero Trust Access app + family policy, and the ge
 **bash (macOS/Linux):**
 ```bash
 cd infra/terraform
-terraform apply
-# Retrieve the apex Origin cert/key from local state
+# apply: in HCP, not the CLI. Merge the change and confirm the run, or start a
+# run for a variable-only change (docs/runbook-terraform.md §2 / §3)
 terraform output -raw landing_origin_cert_pem > landing-origin.pem
 terraform output -raw landing_origin_key_pem  > landing-origin.key
 ```
@@ -26,8 +26,8 @@ terraform output -raw landing_origin_key_pem  > landing-origin.key
 **PowerShell 7 (Windows):**
 ```powershell
 cd infra/terraform
-terraform apply
-# Retrieve the apex Origin cert/key from local state
+# apply: in HCP, not the CLI. Merge the change and confirm the run, or start a
+# run for a variable-only change (docs/runbook-terraform.md §2 / §3)
 terraform output -raw landing_origin_cert_pem > $env:TEMP\landing-origin.pem
 terraform output -raw landing_origin_key_pem  > $env:TEMP\landing-origin.key
 ```
@@ -98,9 +98,9 @@ provider's `MX`/`TXT`, a Cloudflare redirect rule, or a leftover placeholder `A`
   will fight the new record. In the Cloudflare dashboard (DNS → Records), confirm the apex `A`
   now points at the VPS IP and is **Proxied** (orange cloud), and remove/disable any conflicting
   apex `A`/`AAAA` or apex redirect so this record is the one in effect.
-- If `terraform apply` errors that the record already exists, `terraform import
-  cloudflare_record.landing <zone_id>/<record_id>` the existing one (or delete it in the
-  dashboard first), then re-apply.
+- If the apply errors that the record already exists, adopt it with an `import` block in a PR
+  (`import { to = cloudflare_record.landing  id = "<zone_id>/<record_id>" }`; the PR's plan
+  shows the import), or delete it in the dashboard first, then re-run.
 
 ---
 

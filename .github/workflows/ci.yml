@@ -71,3 +71,9 @@ jobs:
       - run: terraform fmt -check -recursive
       - run: terraform init -backend=false -input=false
       - run: terraform validate
+      # The plan itself comes from HCP Terraform as its own status check (ADR-0011).
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: tfvars migration script tests
+        run: pip install pytest && python -m pytest -q scripts

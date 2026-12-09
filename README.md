@@ -107,6 +107,7 @@ docs/
 Day-two runbooks live in [`docs/`](docs/):
 
 - [Continuous deployment (merge to `main` deploys)](docs/runbook-deploy.md)
+- [Terraform via HCP (plan on PR, confirmed apply)](docs/runbook-terraform.md)
 - [Backups & restore](docs/runbook-backups.md)
 - [OS security updates](docs/runbook-os-updates.md)
 - [Harden admin SSH with Tailscale](docs/install-tailscale.md)

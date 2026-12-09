@@ -181,20 +181,21 @@ still open, so you are not locked out.
 Only now that the tailnet path is proven, remove `tcp/22` from the public internet. This is a
 one-line Terraform flip — no manual firewall edits.
 
-1. In `infra/terraform/terraform.tfvars`, set:
+1. Set this workspace variable (HCP workspace ▸ **Variables**; `runbook-terraform.md` §3):
 
    ```hcl
    ssh_over_tailscale_only = true
    ```
 
-2. Review and apply, from `infra/terraform/`:
+2. Review from `infra/terraform/`, then start a run in HCP and confirm it once the plan matches:
 
    ```bash
    terraform fmt -check
    terraform validate
    terraform plan      # READ IT: expect the tcp/22 rule to be removed and a udp/41641
                        # rule added on hcloud_firewall.hub. No other resource should change.
-   terraform apply     # only after the plan looks exactly like the above
+   # apply: in HCP, not the CLI. Merge the change and confirm the run, or start a
+   # run for a variable-only change (docs/runbook-terraform.md §2 / §3)
    ```
 
    The plan should show an **in-place update** to `hcloud_firewall.hub` — never a
@@ -295,8 +296,8 @@ stuck — Hetzner gives you out-of-band console access that doesn't depend on SS
 2. From there you can restart Tailscale (`systemctl restart tailscaled`), re-auth
    (`tailscale up`), or undo a §6b change (`rm /etc/ssh/sshd_config.d/99-tailscale-only.conf
    && systemctl restart ssh`).
-3. To temporarily reopen public SSH, set `ssh_over_tailscale_only = false` in
-   `terraform.tfvars` and `terraform apply` — that restores the `tcp/22`-from-`admin_ip_cidr`
+3. To temporarily reopen public SSH, set the `ssh_over_tailscale_only` variable to
+   `false` in HCP and run it (`runbook-terraform.md` §3). That restores the `tcp/22`-from-`admin_ip_cidr`
    rule. (This is why `admin_ip_cidr` stays required even in tailnet-only mode.)
 
 ---
@@ -308,7 +309,7 @@ stuck — Hetzner gives you out-of-band console access that doesn't depend on SS
 | `tailscale up` prints no URL / hangs | `tailscaled` not running | `systemctl status tailscaled`; `systemctl enable --now tailscaled`, then retry |
 | SSH to `100.x` hangs (Part 4) | Node not actually up, or MagicDNS not resolving | `tailscale status` on both ends; use the raw `100.x` IP instead of the name; check both machines are signed into the **same** tailnet |
 | SSH to `100.x` refused | `sshd` not listening on that interface | Before §6b it listens on all interfaces — recheck the IP from `tailscale ip -4`. After §6b, the `ListenAddress` may be wrong; fix via Hetzner console (§7) |
-| Public `ssh root@$IP` still works after §5 | Plan not applied, or wrong var | `terraform plan` should show the `tcp/22` rule gone; confirm `ssh_over_tailscale_only = true` in `terraform.tfvars` and re-`apply` |
+| Public `ssh root@$IP` still works after §5 | Plan not applied, or wrong var | `terraform plan` should show the `tcp/22` rule gone; confirm `ssh_over_tailscale_only = true` in the HCP workspace variables and start a run |
 | Everything breaks after ~6 months | Node key expired | Re-auth (`tailscale up` via Hetzner console §7) and **disable key expiry** for the server (Part 2 note) |
 | `terraform plan` wants to **replace** the server | Unrelated drift, not this change | Stop. This change only edits `hcloud_firewall.hub` in place; investigate before applying |
 

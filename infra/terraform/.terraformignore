@@ -1,0 +1,8 @@
+# What a CLI-started run (`terraform plan` on your machine) uploads to HCP Terraform.
+# Variable values come from the workspace (ADR-0011); never ship the local copies.
+terraform.tfvars
+*.auto.tfvars
+*.tfstate
+*.tfstate.*
+.terraform/
+scripts/

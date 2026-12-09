@@ -220,9 +220,8 @@ auth path, enabled at the OIDC cutover in §7g, not now). From `infra/terraform/
 **bash:**
 ```bash
 terraform plan    # review: 1 new DNS record + 1 new origin cert, NO new Access app
-terraform apply
-
-# Export the MCP host's origin cert/key (note the mcp_* outputs):
+# apply: in HCP, not the CLI. Merge the change and confirm the run, or start a
+# run for a variable-only change (docs/runbook-terraform.md §2 / §3)
 terraform output -raw mcp_origin_cert_pem > /tmp/mcp-origin.pem
 terraform output -raw mcp_origin_key_pem  > /tmp/mcp-origin.key
 MCP_HOST=$(terraform output -raw mcp_host)
@@ -231,9 +230,8 @@ MCP_HOST=$(terraform output -raw mcp_host)
 **PowerShell:**
 ```powershell
 terraform plan    # review: 1 new DNS record + 1 new origin cert, NO new Access app
-terraform apply
-
-# Export the MCP host's origin cert/key (note the mcp_* outputs):
+# apply: in HCP, not the CLI. Merge the change and confirm the run, or start a
+# run for a variable-only change (docs/runbook-terraform.md §2 / §3)
 terraform output -raw mcp_origin_cert_pem | Out-File -Encoding ascii "$env:TEMP\mcp-origin.pem"
 terraform output -raw mcp_origin_key_pem  | Out-File -Encoding ascii "$env:TEMP\mcp-origin.key"
 $MCP_HOST = (terraform output -raw mcp_host).Trim()
@@ -537,9 +535,9 @@ and access/refresh token lifetimes are tunable to stop re-auth prompts. Substitu
 subsection for 7a–7b; the 9 acceptance criteria (§7d) and the write-path check (§7e) are
 reused unchanged, with the make-or-break additions called out below.
 
-**7g-i. Stand up the SaaS-OIDC app — (workstation, Terraform).** In
-`terraform.tfvars`, enable the app and register a redirect URI per AI client, then
-apply. Provider schema drifts across versions, so run `terraform validate` first
+**7g-i. Stand up the SaaS-OIDC app — (workstation, Terraform).** Set these
+workspace variables in HCP (`runbook-terraform.md` §3; the lists need the **HCL** box
+ticked) to enable the app and register a redirect URI per AI client, then start a run. Provider schema drifts across versions, so run `terraform validate` first
 (the block targets the `cloudflare` provider pinned in `versions.tf`, 4.52.x):
 
 ```hcl
@@ -552,7 +550,8 @@ mcp_oidc_refresh_token_lifetime = "720h"  # durable refresh = seamless sessions
 ```bash
 terraform validate            # confirm the saas_app OIDC schema against the pinned provider
 terraform plan                # review: 1 SaaS Access app + 1 family-allowlist policy
-terraform apply
+# apply: in HCP, not the CLI. Merge the change and confirm the run, or start a
+# run for a variable-only change (docs/runbook-terraform.md §2 / §3)
 terraform output -raw mcp_saas_oidc_client_id      # for the connector (NOT the token `aud` — see 7g-ii)
 terraform output -raw mcp_saas_oidc_client_secret  # for the AI-client connector config
 # Issuer is PER-APP: https://<team>.cloudflareaccess.com/cdn-cgi/access/sso/oidc/<client-id>.
@@ -563,8 +562,8 @@ terraform output -raw mcp_saas_oidc_client_secret  # for the AI-client connector
 The family allowlist is the `mcp_saas_family` policy (reuses `family_emails`) — no
 `AUTH_BUDGET_ACL` family gate on this path.
 
-> **Keep these vars in `terraform.tfvars`, not `-var` flags.** The app only exists while
-> `enable_mcp_saas_oidc = true`. A later `terraform apply` without it **destroys the app**
+> **Keep these as HCP workspace variables.** The app only exists while
+> `enable_mcp_saas_oidc = true`. A later apply without it **destroys the app**
 > and breaks every client's auth.
 
 **7g-ii. Point `mcp.env` at the CF issuer — (on the box).** Use **OPTION A** from

@@ -77,14 +77,9 @@ the per-runbook `sed` edits.
   - Deleting the trust credential in Tailscale cuts access at once.
 - **Secrets stay on the server.** `*.env`, `.env` and `certs/` are never in the release, and
   the workflow never reads them.
-- **Terraform is not automated (yet).** State is in the HCP Terraform workspace
-  `household-os`, but its execution mode is Local: plans and applies run on the operator's
-  machine against a local `terraform.tfvars`, so no provider tokens are uploaded. AGENTS.md
-  also forbids applying an unreviewed plan. Infra changes stay a manual `plan` then `apply`,
-  and CI only checks formatting and validity. The natural next step is HCP's VCS-driven
-  workflow, which gives a speculative plan on each PR and an apply after merge, confirmed in
-  HCP. It needs the provider tokens moved into HCP workspace variables, which is a separate
-  decision.
+- **Terraform is not deployed by this pipeline.** It has its own: HCP Terraform plans every
+  PR and applies after merge once a human confirms (ADR-0011). CI here only checks
+  `fmt`/`validate`.
 - **actual-server and actual-http-api upgrades stay deliberate** (`upgrade.sh`). The pipeline
   pulls only images in `deploy.sh`'s `AUTO_UPDATE` list, which is only `actual-mcp`, because
   actual-http-api has to track the Actual version and the Hub depends on it.
