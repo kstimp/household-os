@@ -224,8 +224,7 @@ often each one is expected to, in days; the "Reconcile due" tile counts accounts
 - The worker re-reads the file every run, so you don't need a restart. Changes show within 15 min.
 - The file lives on the data volume so Hub updates don't overwrite it. `backup.sh` includes
   it in the weekly archive; `restore.sh` restores it, copying the current one aside as
-  `reconcile-plan.json.bak.<timestamp>` first. To pick up this change, re-copy both scripts
-  (`docs/install-actual.md` Part 12).
+  `reconcile-plan.json.bak.<timestamp>` first.
 
 Create it from the example (copied with the Hub code in §1a/§2):
 
