@@ -1,0 +1,73 @@
+# Checks for every PR. deploy.yml calls this same workflow first, so nothing deploys
+# unless these pass on the commit being deployed (ADR-0010).
+name: CI
+
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  hub:
+    name: Hub tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/hub
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q
+
+  college:
+    name: College app installs
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/college
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"   # matches the Dockerfile
+      - run: npm ci
+      - run: node --check src/server.js
+
+  stack:
+    name: Compose, Caddyfile and scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: docker compose config
+        working-directory: infra/actual
+        run: |
+          # The real env files live only on the server; empty stand-ins let compose parse.
+          touch mcp.env hub.env actual-http-api.env
+          docker compose config -q
+      - name: Caddyfile parses
+        run: |
+          docker run --rm \
+            -e BUDGET_HOST=money.ci.test -e MCP_HOST=mcp.ci.test -e COLLEGE_HOST=college.ci.test \
+            -e ACTUAL_API_HOST=api.ci.test -e LANDING_HOST=ci.test \
+            -v "$PWD/infra/actual/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2 caddy adapt --config /etc/caddy/Caddyfile >/dev/null
+      - name: shellcheck
+        run: shellcheck infra/actual/*.sh
+
+  terraform:
+    name: Terraform fmt + validate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false -input=false
+      - run: terraform validate

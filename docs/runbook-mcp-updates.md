@@ -6,14 +6,15 @@
 
 This covers updating the **MCP Budget Server** (`ghcr.io/agigante80/actual-mcp-server`) container. It does **not** cover updates to the core Actual Budget server (see [`runbook-actual-updates.md`](runbook-actual-updates.md)) or OS security patches (see [`runbook-os-updates.md`](runbook-os-updates.md)).
 
----
+> **Updates are automatic.** The compose file tracks upstream's stable `:latest` channel
+> ([ADR-0009](decisions/0009-mcp-track-latest.md)). The deploy pipeline
+> ([`runbook-deploy.md`](runbook-deploy.md)) pulls it nightly and does three things on every
+> pull: backs up Actual first, health-checks the new container, and rolls back to the previous
+> image if it isn't healthy. The manual backup → edit tag → pull steps that used to be here are
+> gone. Use this runbook to **verify** after an update (§3), to **pin** a version when upstream
+> is broken (§4), and for troubleshooting (§5).
 
-## 0 — Before you start
-
-The `actual-mcp` container holds critical credentials (your Actual Budget password and end-to-end encryption key) and has read/write access to your financial data. Do not treat updates casually.
-
-1. **Review Release Notes:** Check the [agigante80/actual-mcp-server releases/commits](https://github.com/agigante80/actual-mcp-server) first for any breaking changes, authentication schema updates, or new required environment variables.
-2. **Determine Target Tag:** Pin your image in `docker-compose.yml` to a specific version tag (e.g., `0.27.1`) rather than leaving it on `develop` or `latest`. This ensures that updates are deliberate, reproducible, and tracked in git.
+The `actual-mcp` container holds critical credentials (your Actual Budget password and end-to-end encryption key) and has read/write access to your financial data. The pipeline proves a new release *starts*, not that it *behaves*. Skim upstream's [releases](https://github.com/agigante80/actual-mcp-server/releases) now and then, and run §3 after a release that touches auth or writes.
 
 Set the server IP locally:
 
@@ -21,57 +22,15 @@ Set the server IP locally:
 IP=$(cd infra/terraform && terraform output -raw server_ipv4)
 ```
 
----
+### What happened last night?
 
-## 1 — Backup and record current state
+The nightly **Deploy** run in GitHub Actions logs the image it ended on
+(`actual-mcp image: …@sha256:…`). A red run with `rolled back and healthy` means upstream
+published a release that doesn't start with your `mcp.env`. See `runbook-deploy.md` §3.
 
-Because the MCP server has write permissions to Actual Budget, always perform a fresh backup of your actual budget server before updating, and record the current image tag or digest for rollback.
-
+On the server:
 ```bash
-ssh root@$IP
-cd /opt/household-os/actual
-
-# 1a. Run fresh Actual Budget backup to R2
-./backup.sh
-# Confirm output ends with "Backup complete."
-
-# 1b. Record current image tag and digest
-docker compose images actual-mcp
-# Copy the IMAGE / TAG / DIGEST, e.g.:
-#   ghcr.io/agigante80/actual-mcp-server   develop   sha256:xyz123...
-# Keep this info handy until the update is verified.
-```
-
----
-
-## 2 — Update process
-
-Modify the image configuration on the server to point to the new version tag.
-
-```bash
-# Still in /opt/household-os/actual on the server.
-
-# 2a. Update the image tag in docker-compose.yml
-# Change (current pin is 0.27.1):
-#     image: ghcr.io/agigante80/actual-mcp-server:0.27.1
-# To:
-#     image: ghcr.io/agigante80/actual-mcp-server:X.Y.Z   # Target tag
-nano docker-compose.yml
-
-# 2b. Pull the new image
-docker compose pull actual-mcp
-
-# 2c. Recreate the actual-mcp container
-docker compose up -d actual-mcp
-
-# 2d. Check container status
-docker compose ps
-# Wait ~30s and ensure actual-mcp is "Up"
-
-# 2e. Check logs for clean startup
-docker compose logs --tail=50 actual-mcp
-# Confirm there are no OIDC/JWKS initialization errors or Actual connection errors.
-exit
+ssh root@$IP "cd /opt/household-os/actual && docker compose images actual-mcp && docker compose logs --tail=50 actual-mcp"
 ```
 
 ---
@@ -103,19 +62,13 @@ Verify that your configured AI clients (Claude.ai web, Claude Desktop, or Claude
 
 ## 4 — Rollback plan
 
-If the updated MCP server crashes, fails to connect to Actual, or experiences OIDC validation failures, follow these steps to roll back.
+The pipeline rolls back on its own when a new image fails its health check. Do this when a
+release **starts but misbehaves**, or upstream stays broken.
 
-### 4a. Restore the binary tag
-```bash
-ssh root@$IP
-cd /opt/household-os/actual
-
-# Revert image tag in docker-compose.yml back to the previous tag/digest
-nano docker-compose.yml
-
-# Recreate the container
-docker compose up -d actual-mcp
-```
+### 4a. Pin a known-good version
+Pin the image to the last good digest (from an earlier Deploy run's log) or to a semver tag,
+through a PR. The steps are in [`runbook-deploy.md` §4b](runbook-deploy.md#4b-pin-actual-mcp-to-a-known-good-version).
+Unpin (back to `:latest`) once upstream has a fix.
 
 ### 4b. Clear synced cache (if needed)
 If the new version of the MCP server modified the local database sync files in `/mnt/data/actual-mcp` in an incompatible way, clear the cached files to force a clean download from the Actual server:
@@ -127,9 +80,9 @@ docker compose logs -f actual-mcp  # watch it download and sync the budget
 ```
 
 ### 4c. Restore Actual Budget data (only if MCP wrote bad data)
-If the MCP server successfully connected but wrote corrupted or incorrect transactions to Actual before it failed, restore the Actual Budget server data to the pre-update backup:
+If the MCP server successfully connected but wrote corrupted or incorrect transactions to Actual, restore the pre-deploy backup the pipeline took just before that update (`actual-predeploy/` on R2):
 ```bash
-/opt/household-os/actual/restore.sh actual-<timestamp>.tar.gz   # Use the archive from step 1a
+BACKUP_PREFIX=actual-predeploy /opt/household-os/actual/restore.sh actual-<timestamp>.tar.gz
 ```
 
 ---

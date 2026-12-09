@@ -254,8 +254,8 @@ ssh root@$IP 'chmod 600 /opt/household-os/actual/certs/mcp-origin.key'
 scp ../actual/docker-compose.yml ../actual/Caddyfile ../actual/mcp.env.example \
     root@$IP:/opt/household-os/actual/
 
-# Fill the Caddyfile placeholder for the MCP host:
-ssh root@$IP "sed -i 's/mcp-budget.example.com/$MCP_HOST/' /opt/household-os/actual/Caddyfile"
+# Set the MCP host for the Caddyfile (read from .env; see .env.example):
+ssh root@$IP "sed -i '/^MCP_HOST=/d' /opt/household-os/actual/.env 2>/dev/null; echo MCP_HOST=$MCP_HOST >> /opt/household-os/actual/.env"
 ```
 
 **PowerShell:**
@@ -271,8 +271,8 @@ ssh root@$IP 'chmod 600 /opt/household-os/actual/certs/mcp-origin.key'
 scp ..\actual\docker-compose.yml ..\actual\Caddyfile ..\actual\mcp.env.example `
     root@${IP}:/opt/household-os/actual/
 
-# Fill the Caddyfile placeholder for the MCP host:
-ssh root@$IP "sed -i 's/mcp-budget.example.com/$MCP_HOST/' /opt/household-os/actual/Caddyfile"
+# Set the MCP host for the Caddyfile (read from .env; see .env.example):
+ssh root@$IP "sed -i '/^MCP_HOST=/d' /opt/household-os/actual/.env 2>/dev/null; echo MCP_HOST=$MCP_HOST >> /opt/household-os/actual/.env"
 ```
 
 ### 3. Create the secrets file
@@ -628,14 +628,14 @@ CF**, upstream's alternative is CF Access **Managed OAuth** with
 
 ## Operations
 
-- **Pin the image.** The compose pins `actual-mcp` to `:0.27.1` (off `:latest`) so
-  an upstream change can't surprise a process holding your financial credentials.
-  Bump the tag deliberately after reading the release notes, then re-run the smoke and
-  auth tests. Two things to watch:
-  - The env-var semantics changed between 0.8.x and 0.22.x (`OIDC_RESOURCE`, `OIDC_SCOPES`).
+- **Image updates are automatic.** The compose file tracks upstream's stable `:latest`, and
+  the deploy pipeline pulls it nightly. Each pull is backed up first, health-checked, and rolled
+  back if the new image is unhealthy (ADR-0009, `runbook-deploy.md`). Two things to watch:
+  - A release that renames or newly requires an env var refuses to start and rolls back, so
+    the nightly run stays red until you update `mcp.env`.
   - The server logs a warning when the Actual server is newer than its bundled
-    `@actual-app/api`. Upgrade the MCP image before, or together with, Actual minor
-    releases.
+    `@actual-app/api`. Tracking `:latest` keeps this rare. If it appears, check upstream for
+    a newer release.
 - **Rotate the token** by editing `mcp.env` and `docker compose up -d actual-mcp`;
   update the connector. Do this if a device with the token is lost.
 - **Logs:** `docker compose logs -f actual-mcp`. Set `MCP_BRIDGE_STORE_LOGS=true`

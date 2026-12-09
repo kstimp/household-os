@@ -72,7 +72,9 @@ failure native Actual apps hit (install-actual.md §10f).
   as the upgrade path. The full threat model lives in `docs/mcp-budget-server.md`.
 - **Third-party code holds high-value secrets** (Actual password, and the E2E
   key if encryption is on). Mitigation: pin a reviewed image tag rather than
-  tracking `latest` blindly; run least-privilege.
+  tracking `latest` blindly; run least-privilege. *(Amended by ADR-0009: the
+  image now tracks `latest`, guarded by pre-deploy backups and health-gated
+  automatic rollback instead of a hand-reviewed pin.)*
 - **No tool-level read-only mode** on the chosen project — all 71 tools are live,
   so the AI *can* mutate. The owner accepts this as the cost of the "manage"
   capability; **network isolation + the token are the only guardrails**, and an

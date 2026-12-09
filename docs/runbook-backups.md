@@ -43,7 +43,7 @@ Expected output:
 
 ```bash
 ssh root@$IP
-rclone ls --s3-no-check-bucket r2:household-os-backups/actual-backups/ | sort
+rclone lsf --s3-no-check-bucket r2:household-os-backups/actual-backups/ | sort
 ```
 
 Eight archives are kept; the oldest is pruned automatically on each run.
@@ -66,7 +66,7 @@ journalctl -u actual-backup.service --since "14 days ago"
 
 ```bash
 ssh root@$IP
-rclone ls --s3-no-check-bucket r2:household-os-backups/actual-backups/ | sort
+rclone lsf --s3-no-check-bucket r2:household-os-backups/actual-backups/ | sort
 ```
 
 ### Restore (most recent)

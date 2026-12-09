@@ -175,11 +175,11 @@ Keep these facts in mind when updating Actual:
   required — see the step-by-step update and verification procedure in
   [`runbook-mcp-updates.md`](runbook-mcp-updates.md). Do
   **not** bump both at once; change one variable at a time so you know what broke.
-- **The MCP container is already pinned** (to `:0.27.1` per the ADR-0002/0005 supply-chain
-  note in `docker-compose.yml`), so it will not drift on its own during an Actual update.
-  It bundles its own `@actual-app/api`, though. If the MCP logs warn that the Actual
-  server is newer than that bundled version, upgrade the MCP image before (or alongside)
-  the Actual minor release.
+- **The MCP container tracks upstream `:latest`** and is updated nightly by the deploy
+  pipeline (ADR-0009), not by an Actual update. It bundles its own `@actual-app/api`, so
+  it usually runs ahead of Actual. If the MCP logs warn that the Actual server is newer
+  than that bundled version, check upstream for a newer release. The next nightly run
+  picks it up, or you can trigger the Deploy workflow by hand.
 
 ### 4a — The `actual-http-api` sidecar has the same caveat (and the Hub depends on it)
 

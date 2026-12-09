@@ -17,3 +17,5 @@ Status is one of `Proposed`, `Accepted`, `Superseded by NNNN`.
 | [0006](0006-tailscale-admin-access.md) | Admin SSH over Tailscale; close public port 22 | Accepted | 2026-08-03 |
 | [0007](0007-origin-cloudflare-only.md) | Origin reachable only through Cloudflare (firewall allowlist of Cloudflare IPs) | Accepted | 2026-10-19 |
 | [0008](0008-hub-backend-python.md) | Start the Hub backend in Python/FastAPI via the actual-http-api sidecar (amends §3.1) | Accepted | 2026-10-20 |
+| [0009](0009-mcp-track-latest.md) | actual-mcp tracks upstream `:latest`, guarded by automatic rollback (amends 0002) | Accepted | 2026-12-09 |
+| [0010](0010-continuous-deployment.md) | Continuous deployment: merge to `main` deploys, via GitHub Actions over Tailscale | Accepted | 2026-12-09 |

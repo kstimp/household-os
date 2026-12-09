@@ -1,56 +1,58 @@
-# Replace budget.example.com with your real host (matches Terraform's budget_host).
+# Site addresses come from environment variables, set in /opt/household-os/actual/.env
+# (copy .env.example; values are Terraform's *_host outputs) and passed in by
+# docker-compose.yml. This file is therefore identical in git and on the server, so the
+# deploy pipeline can ship it as-is (docs/runbook-deploy.md). An unset variable falls
+# back to the old example.com placeholder.
 #
 # We serve the Cloudflare Origin certificate and reverse-proxy to Actual.
 # We deliberately DO NOT set Cross-Origin-Opener-Policy / Cross-Origin-Embedder-Policy
 # here — Actual sets those itself, and adding them again would DUPLICATE the headers,
 # which browsers reject with a fatal `SharedArrayBufferMissing` error. Let Actual own them.
 
-money.example.com {
+{$BUDGET_HOST} {
 	tls /certs/origin.pem /certs/origin.key
 
 	reverse_proxy actual-server:5006
 }
 
-# AI-facing MCP budget server (ADR-0002). Replace mcp-budget.example.com with your
-# real host (matches Terraform's mcp_host output). This is a plain JSON/HTTP MCP
+# AI-facing MCP budget server (ADR-0002). Host: MCP_HOST. This is a plain JSON/HTTP MCP
 # endpoint — no SharedArrayBuffer, so none of the COOP/COEP concerns above apply.
 # By default there is NO interactive Cloudflare Access app on this host: the MCP
 # server's own Bearer/OIDC token is the gate (an interactive Access app would block
 # the non-browser MCP client). An OPTIONAL non-interactive service-token Access layer
 # can sit in front at the Cloudflare edge (ADR-0003, var.enable_mcp_access_service_token);
 # it is transparent to Caddy — the client just adds CF-Access-Client-Id/Secret headers.
-mcp-budget.example.com {
+{$MCP_HOST} {
 	tls /certs/mcp-origin.pem /certs/mcp-origin.key
 
 	reverse_proxy actual-mcp:3600
 }
 
-college.example.com {
+# Host: COLLEGE_HOST.
+{$COLLEGE_HOST} {
 	tls /certs/college-origin.pem /certs/college-origin.key
 
 	reverse_proxy college-app:3000
 }
 
-# Actual HTTP REST API (jhonderson/actual-http-api). Replace actual-api.example.com
-# with your real host (matches Terraform's actual_api_host output).
+# Actual HTTP REST API (jhonderson/actual-http-api). Host: ACTUAL_API_HOST.
 # Like the MCP host, deliberately NO Cloudflare Access app here — programmatic
 # REST clients can't do browser SSO. The gate is API_KEY in actual-http-api.env.
 # See docs/install-actual-http-api.md.
-actual-api.example.com {
+{$ACTUAL_API_HOST} {
 	tls /certs/actual-api-origin.pem /certs/actual-api-origin.key
 
 	reverse_proxy actual-http-api:5007
 }
 
-# Household OS hub landing page — the apex (replace example.com with your real
-# apex domain, matching Terraform's landing_host output). Static files served
+# Household OS hub landing page — the apex (host: LANDING_HOST). Static files served
 # straight from disk (mounted read-only into this Caddy container from
 # ../landing/public — see docker-compose.yml); there is no app container.
 # No COOP/COEP here: a static page needs none, and this is NOT Actual's block
 # (AGENTS.md rule 3 concerns only the Actual proxy above).
 # /api/* goes to the Hub backend (ADR-0008) — same origin as the page, so it sits
 # behind the same Access app with no CORS. Everything else is the static page.
-example.com {
+{$LANDING_HOST} {
 	tls /certs/landing-origin.pem /certs/landing-origin.key
 
 	handle /api/* {
