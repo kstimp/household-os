@@ -67,9 +67,12 @@ the *why* in the body when it isn't obvious.
 
 - Run `terraform fmt` and `terraform validate` before committing.
 - Never commit `terraform.tfvars`, `*.tfstate`, or the `.terraform/` dir — all gitignored.
-  State is stored remotely in HCP Terraform (execution stays local so secrets don't leave
-  your machine; see [`docs/install-actual.md`](docs/install-actual.md) Part 6).
-- Keep `terraform.tfvars.example` in sync when you add or rename a variable.
+  State, variable values and runs live in HCP Terraform: a PR gets a plan check, and a merge
+  queues an apply you confirm in HCP ([`docs/runbook-terraform.md`](docs/runbook-terraform.md),
+  ADR-0011).
+- Keep `terraform.tfvars.example` in sync when you add or rename a variable, and add the
+  value to the HCP workspace before merging. Otherwise the post-merge run fails with a
+  missing variable.
 
 ### Docker / Actual stack (`infra/actual/`)
 

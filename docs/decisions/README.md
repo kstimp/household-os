@@ -19,3 +19,4 @@ Status is one of `Proposed`, `Accepted`, `Superseded by NNNN`.
 | [0008](0008-hub-backend-python.md) | Start the Hub backend in Python/FastAPI via the actual-http-api sidecar (amends §3.1) | Accepted | 2026-10-20 |
 | [0009](0009-mcp-track-latest.md) | actual-mcp tracks upstream `:latest`, guarded by automatic rollback (amends 0002) | Accepted | 2026-12-09 |
 | [0010](0010-continuous-deployment.md) | Continuous deployment: merge to `main` deploys, via GitHub Actions over Tailscale | Accepted | 2026-12-09 |
+| [0011](0011-terraform-hcp-vcs-runs.md) | Terraform runs in HCP Terraform, VCS-driven: plan on PR, confirmed apply on merge | Accepted | 2026-12-09 |

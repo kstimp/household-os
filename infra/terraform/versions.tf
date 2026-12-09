@@ -21,12 +21,14 @@ terraform {
     }
   }
 
-  # Remote state in HCP Terraform (Terraform Cloud).
-  # - Replace `organization` with your TFC org name.
-  # - Set the workspace's Execution Mode to "Local" in the TFC UI so plans/
-  #   applies still run on your machine and read secrets from your local
-  #   terraform.tfvars — nothing sensitive gets uploaded to TFC. State itself
-  #   is stored (encrypted, locked, versioned) in TFC.
+  # State and runs live in HCP Terraform (ADR-0011).
+  # - The workspace uses Remote execution and is connected to this repo (VCS-driven):
+  #   a PR touching infra/terraform/ gets a speculative plan as a status check, and a
+  #   merge to main queues an apply that a human confirms in HCP. Auto-apply is off.
+  # - Variable values (tokens included, marked sensitive) are workspace variables in
+  #   HCP, not a local terraform.tfvars. See docs/runbook-terraform.md.
+  # - `terraform plan` from your machine still works (a speculative remote plan);
+  #   `terraform apply` from the CLI is refused for a VCS-connected workspace.
   cloud {
     organization = "kstimpert-org"
     workspaces {

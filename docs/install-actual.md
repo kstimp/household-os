@@ -230,6 +230,8 @@ location    = "ash"    # Ashburn, VA (US East). Others: hil (US West), nbg1/fsn1
 ```
 
 `terraform.tfvars` is gitignored and will never be committed — it holds all your secrets.
+In Part 6 its values are copied into HCP Terraform, which runs Terraform from then on, and the
+local file is retired ([ADR-0011](decisions/0011-terraform-hcp-vcs-runs.md)).
 
 ---
 
@@ -237,10 +239,11 @@ location    = "ash"    # Ashburn, VA (US East). Others: hil (US West), nbg1/fsn1
 
 ### 6a. Set up remote state in HCP Terraform (Terraform Cloud)
 
-State is stored remotely in HCP Terraform — not on your laptop — so it's durable,
-versioned, and encrypted (your state contains the Origin cert's private key, so this
-matters). Execution stays **local**, so your secrets never leave your machine: plans and
-applies run here and read from your local `terraform.tfvars`.
+State is stored remotely in HCP Terraform, not on your laptop, so it's durable, versioned and
+encrypted. That matters because your state contains the Origin cert's private key. Runs happen
+in HCP too: every PR that touches `infra/terraform/` gets a plan, and an apply waits for you
+to confirm it ([ADR-0011](decisions/0011-terraform-hcp-vcs-runs.md)). Your variable values,
+tokens included, are stored in the workspace as sensitive variables.
 
 1. Sign up at **app.terraform.io** (free tier is fine). The `cloud {}` block in
    `infra/terraform/versions.tf` is already pointed at org `kstimpert-org`, project
@@ -253,11 +256,13 @@ applies run here and read from your local `terraform.tfvars`.
    terraform login
    # Press "yes", then paste the token it opens in your browser
    ```
-4. After your first `terraform init` (below) creates the `household-os` workspace, go to
-   the workspace in the HCP Terraform UI → **Settings → General** and set
-   **Execution Mode** to **Local**. This keeps plan/apply running on your machine against
-   your local `terraform.tfvars` (otherwise TFC tries to run remotely and won't have your
-   variables).
+4. After your first `terraform init` (below) creates the `household-os` workspace, copy your
+   variables into it and configure it for remote runs. From the repo root:
+   ```bash
+   python3 infra/terraform/scripts/tfvars_to_hcp.py --apply --configure-workspace
+   # PowerShell: python infra\terraform\scripts\tfvars_to_hcp.py --apply --configure-workspace
+   ```
+   Then connect the repository: [`runbook-terraform.md`](runbook-terraform.md) §1c.
 
 ### 6b. Init, plan, apply
 
@@ -266,11 +271,12 @@ applies run here and read from your local `terraform.tfvars`.
 terraform init
 ```
 
-This connects to your HCP Terraform workspace and downloads the Hetzner, Cloudflare, and
-TLS providers (~30 seconds).
+This connects to your HCP Terraform workspace (creating it) and downloads the Hetzner,
+Cloudflare, and TLS providers (~30 seconds). Now do **6a step 4**: copy the variables in and
+connect the repo. Then:
 
 ```bash
-terraform plan
+terraform plan      # runs in HCP with the workspace variables
 ```
 
 Review the output. You should see it plans to create:
@@ -283,12 +289,12 @@ Review the output. You should see it plans to create:
 - 1 Cloudflare Origin certificate (15-year TLS cert for Caddy to use)
 - 1 Cloudflare R2 bucket (for Actual backups)
 
-If the plan looks right:
+Move the local `terraform.tfvars` out of the repo (`runbook-terraform.md` §1d): its values
+live in HCP now.
 
-```bash
-terraform apply
-# Type "yes" when prompted
-```
+If the plan looks right, apply it in HCP: workspace ▸ **Actions ▸ Start new run** ▸ *Plan and
+apply* ▸ **Confirm & apply** (`runbook-terraform.md` §3). After this first one, applies happen
+when you merge Terraform changes (`runbook-terraform.md` §2).
 
 This takes about 2 minutes. The VPS cloud-init script (which installs Docker) runs in the
 background after the server boots — wait an extra 2–3 minutes before SSHing in.
@@ -329,7 +335,7 @@ Wait for cloud-init to finish (Docker is installed on first boot):
 
 **bash (macOS/Linux):**
 ```bash
-# SSH in and check — you may need to wait 2-3 minutes after terraform apply finishes
+# SSH in and check — you may need to wait 2-3 minutes after the apply finishes
 ssh root@$IP "docker --version"
 # Should print: Docker version 27.x.x, build ...
 # If you get "command not found", wait another minute and retry
@@ -657,7 +663,7 @@ This token is separate from your Terraform token — it only needs R2 write acce
 2. Name it `household-os-backup`.
 3. Set permissions: **Object Read & Write**, restricted to bucket `household-os-backups`.
 4. Click **Create API Token**. Copy the **Access Key ID**, **Secret Access Key**, and note
-   your **Account ID** (shown in the R2 dashboard sidebar, or read from `terraform.tfvars`).
+   your **Account ID** (shown in the R2 dashboard sidebar, or the `cloudflare_account_id` variable in HCP).
 
 ### 12b. Install rclone on the server
 
@@ -770,7 +776,7 @@ exit
 ### 12f. Volume snapshots (coarse safety net)
 
 In the Hetzner Cloud console, go to your volume → **Snapshots** → **Take snapshot** before
-any major operation (server rebuild, destructive `terraform apply`).
+any major operation (server rebuild, a destructive Terraform apply).
 
 ### 12g. Exercise a restore before you need it
 
@@ -878,11 +884,11 @@ The Hub never calls write endpoints — the design forbids write-back to Actual.
 | Browser cert warning / Cloudflare 526 error | SSL mode not *Full (strict)*, or cert/key mismatch on the server | Set zone SSL to **Full (strict)** in Cloudflare. Re-copy `origin.pem`/`origin.key` from `terraform output`. |
 | Cloudflare **522** (connection timed out) | The DNS record is grey-clouded (DNS-only), so traffic isn't coming from Cloudflare and the origin firewall drops it; or Cloudflare added an IP range you haven't applied | Make sure the record is **proxied** (orange cloud). Run `terraform plan`: an in-place change to `hcloud_firewall.hub` means new Cloudflare ranges, so apply it. See [runbook-origin-firewall.md](runbook-origin-firewall.md). |
 | Cloudflare Access login page loops forever or never appears | Google IdP not added in Zero Trust, or DNS not proxied through Cloudflare | Check Zero Trust → Settings → Authentication for the Google IdP. Confirm the DNS record is **orange-clouded** (proxied), not grey. |
-| Cloudflare shows "Access denied" even for allowed emails | Email not in `family_emails`, or wrong capitalization | Double-check the email in `terraform.tfvars`; run `terraform apply` after changing it. |
+| Cloudflare shows "Access denied" even for allowed emails | Email not in `family_emails`, or wrong capitalization | Check `family_emails` in the HCP workspace variables; after changing it, start a run and confirm it (`runbook-terraform.md` §3). |
 | Finance worker (Phase 2) gets 403 or redirect to Access login | Worker is hitting the public URL instead of internal network | Point the worker at `http://actual-server:5006` on the Docker internal network, not the public domain. |
 | Actual **desktop/mobile app** says "server isn't running" | Cloudflare Access only admits interactive **browser** SSO; native apps can't complete Google login and receive the Access login page | Use the **web app / PWA** in a browser instead — fully local-first, see Part 10f. Or enroll the device in Cloudflare **WARP**. A service token only helps header-capable API clients, not the GUI apps. |
-| Web/PWA stops syncing after a while (still works offline, won't push/pull) | Access session expired, so sync requests get redirected to the login page | **Reload the page** to re-auth via Google; sync resumes. To re-login less often, raise `access_session_duration` (default 1 month) and `terraform apply`. |
-| Can't SSH to the server | `admin_ip_cidr` is stale (your home IP changed) | Find your new IP (`curl ifconfig.me`), update `terraform.tfvars`, run `terraform apply`. Or temporarily allow all IPs via the Hetzner firewall console if you're locked out. |
+| Web/PWA stops syncing after a while (still works offline, won't push/pull) | Access session expired, so sync requests get redirected to the login page | **Reload the page** to re-auth via Google; sync resumes. To re-login less often, raise the `access_session_duration` variable in HCP (default 1 month) and run it (`runbook-terraform.md` §3). |
+| Can't SSH to the server | `admin_ip_cidr` is stale (your home IP changed) | Find your new IP (`curl ifconfig.me`), update `admin_ip_cidr` in HCP and run it (`runbook-terraform.md` §3). Or temporarily allow all IPs via the Hetzner firewall console if you're locked out. |
 | `docker compose up` fails: port already in use | Another process on port 443 or 5006 | `ss -tlnp | grep 443` to find what's using it; kill it or remove it. |
 | Volume not found (`/dev/disk/by-id/` shows no HC_Volume) | Cloud-init hasn't finished attaching it yet | Wait 2 minutes and recheck. Hetzner attaches volumes after the server is booted. |
 

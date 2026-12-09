@@ -3,7 +3,7 @@
 **What:** The Hetzner firewall (`hcloud_firewall.hub`) admits `tcp/80` and `tcp/443` **only from
 Cloudflare's published IP ranges**, so nobody can bypass Cloudflare Access by sending requests
 straight to the origin IP. See [ADR-0007](decisions/0007-origin-cloudflare-only.md).
-**Controlled by:** `restrict_origin_to_cloudflare` in `infra/terraform/terraform.tfvars` (default `true`)
+**Controlled by:** the `restrict_origin_to_cloudflare` Terraform variable, set in HCP (default `true`)
 **Ranges from:** the `cloudflare_ip_ranges` data source, read live on every `terraform plan`
 **Verify:** a direct `curl --resolve` to the origin IP times out; the same hostname through Cloudflare still answers
 **Not affected:** admin SSH / Tailscale ([install-tailscale.md](install-tailscale.md)), the Caddyfile, the containers
@@ -41,14 +41,14 @@ curl.exe -sk -o NUL -w "%{http_code}`n" --max-time 8 --resolve "${SITE}:443:${IP
 
 ### 1b. Plan and apply
 
-`restrict_origin_to_cloudflare` defaults to `true`, so you don't have to edit
-`terraform.tfvars`. From `infra/terraform/` (same commands in bash and PowerShell):
+`restrict_origin_to_cloudflare` defaults to `true`, so you don't have to set any variable. From `infra/terraform/` (same commands in bash and PowerShell):
 
 ```bash
 terraform fmt -check
 terraform validate
 terraform plan      # READ IT — see below
-terraform apply     # only after the plan looks exactly like the description below
+# apply: in HCP, not the CLI. Merge the change and confirm the run, or start a
+# run for a variable-only change (docs/runbook-terraform.md §2 / §3)
 ```
 
 What the plan should show:
@@ -145,17 +145,17 @@ is unavailable (the plan errors reading `data.cloudflare_ip_ranges.edge`). Or us
 suspect the firewall itself and need to rule it out. It **re-exposes the Access bypass**
 while it's in effect.
 
-1. In `infra/terraform/terraform.tfvars`:
+1. In the HCP workspace variables (`runbook-terraform.md` §3), add:
    ```hcl
    restrict_origin_to_cloudflare = false
    ```
 2. `terraform plan` (expect only the 80/443 rules on `hcloud_firewall.hub` to go back to
-   `0.0.0.0/0, ::/0`), then `terraform apply`.
-3. **Undo it as soon as you can**: delete the line (or set it to `true`), plan, apply, and
+   `0.0.0.0/0, ::/0`), then confirm the run in HCP.
+3. **Undo it as soon as you can**: delete the variable (or set it to `true`), run and confirm, and
    re-run §1c.
 
 If Terraform itself is unavailable, you can edit the rules by hand in the Hetzner Cloud
-Console (**Firewalls → household-os-fw**). The next `terraform apply` puts them back.
+Console (**Firewalls → household-os-fw**). The next apply puts them back.
 
 ---
 
@@ -166,5 +166,5 @@ Console (**Firewalls → household-os-fw**). The next `terraform apply` puts the
 | Cloudflare **522** on some or all sites right after apply | A site's DNS record is **grey-clouded** (DNS-only), so visitors hit the origin directly and get dropped | Every record must be proxied (orange cloud). Terraform manages them that way; re-check any record added by hand in the dashboard. |
 | Sporadic **522** from some locations, weeks later | Cloudflare added an IP range you haven't applied yet | §3: `terraform plan` will show the new range on `hcloud_firewall.hub`; apply it. |
 | `terraform plan` errors reading `data.cloudflare_ip_ranges.edge` | Cloudflare API outage, or the API token is invalid | Retry later; check the token ([install-actual.md](install-actual.md) §4b). If you must apply something now, use §4. |
-| `terraform apply` rejects the firewall update (rule/IP limit) | Hetzner per-firewall limits | Unexpected with about 22 CIDRs. Note the exact error and open an issue. The previous rules stay in place, so nothing breaks. |
+| The apply rejects the firewall update (rule/IP limit) | Hetzner per-firewall limits | Unexpected with about 22 CIDRs. Note the exact error and open an issue. The previous rules stay in place, so nothing breaks. |
 | Direct `curl --resolve` to the public IP **still answers** after apply | Apply didn't run, or you tested from inside the tailnet/the box | Check `terraform plan` shows no pending change, and test from a normal network with the **public** IP, not the 100.x address. |

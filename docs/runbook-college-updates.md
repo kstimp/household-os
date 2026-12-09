@@ -17,8 +17,8 @@ Run Terraform from your local machine to create the DNS records, Cloudflare Zero
 **bash (macOS/Linux):**
 ```bash
 cd infra/terraform
-terraform apply
-# Retrieve certs from local state and write to temporary files
+# apply: in HCP, not the CLI. Merge the change and confirm the run, or start a
+# run for a variable-only change (docs/runbook-terraform.md §2 / §3)
 terraform output -raw college_origin_cert_pem > college-origin.pem
 terraform output -raw college_origin_key_pem > college-origin.key
 ```
@@ -26,8 +26,8 @@ terraform output -raw college_origin_key_pem > college-origin.key
 **PowerShell 7 (Windows):**
 ```powershell
 cd infra/terraform
-terraform apply
-# Retrieve certs from local state and write to temporary files
+# apply: in HCP, not the CLI. Merge the change and confirm the run, or start a
+# run for a variable-only change (docs/runbook-terraform.md §2 / §3)
 terraform output -raw college_origin_cert_pem > $env:TEMP\college-origin.pem
 terraform output -raw college_origin_key_pem  > $env:TEMP\college-origin.key
 ```

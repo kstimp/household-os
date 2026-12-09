@@ -36,7 +36,7 @@ same pattern as the MCP server (ADR-0002).
 
 ## Part 1 — Provision the new Cloudflare resources
 
-### 1a. Run terraform apply
+### 1a. Apply the Terraform change
 
 The new resources (DNS record, origin cert) are already defined in `infra/terraform/main.tf`.
 From `infra/terraform/`:
@@ -49,8 +49,9 @@ terraform plan
 #   tls_cert_request.actual_api_origin
 #   cloudflare_origin_ca_certificate.actual_api
 
-terraform apply
-# Type "yes" when prompted
+# apply: in HCP, not the CLI. Merge the change and confirm the run, or start a
+
+# run for a variable-only change (docs/runbook-terraform.md §2 / §3)
 ```
 
 ### 1b. Capture the new origin certificate

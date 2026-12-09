@@ -77,8 +77,9 @@ no staging, so `main` must always be deployable. CI (`.github/workflows/ci.yml`)
 checks below on every PR, but run the relevant ones yourself before pushing and report what
 you ran:
 
-- Terraform: `terraform fmt -check`, `terraform validate`, and read the `plan` — never
-  `apply` from an unreviewed plan.
+- Terraform: `terraform fmt -check`, `terraform validate`, and read the `plan` that HCP posts
+  on the PR. Applies are confirmed by a human in HCP after merge (ADR-0011): never confirm one
+  yourself, and never turn on auto-apply.
 - Docker: `docker compose config` to validate; `docker compose up -d` + `docker compose ps`
   to confirm health where feasible.
 - College app: `npm install && npm start` and exercise the affected path.

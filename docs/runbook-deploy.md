@@ -3,7 +3,7 @@
 **What deploys:** `infra/actual`, `infra/hub`, `infra/college`, `infra/landing`, from `main`, to `/opt/household-os` on the VPS
 **How:** `.github/workflows/deploy.yml`, then the runner joins the tailnet, then Tailscale SSH, then `infra/actual/deploy.sh` runs on the server
 **When:** a merge to `main` touching those paths · nightly at 04:41 UTC · Actions ▸ Deploy ▸ Run workflow
-**Not covered:** Terraform (still manual), `actual-server` / `actual-http-api` version upgrades (still `upgrade.sh`, see `runbook-actual-updates.md`)
+**Not covered:** Terraform (its own HCP pipeline, `runbook-terraform.md`), `actual-server` / `actual-http-api` version upgrades (still `upgrade.sh`, see `runbook-actual-updates.md`)
 
 Why it's shaped this way: [ADR-0010](decisions/0010-continuous-deployment.md). Why `actual-mcp`
 follows `:latest`: [ADR-0009](decisions/0009-mcp-track-latest.md).
@@ -130,7 +130,8 @@ In the repository, go to **Settings**:
      variables, not secrets: the deploy needs **no** GitHub secrets.
 2. **Branches** (or **Rules ▸ Rulesets**) ▸ protect `main`: require a pull request, and require
    these status checks: `Hub tests`, `College app installs`, `Compose, Caddyfile and scripts`,
-   `Terraform fmt + validate`. They appear in the list after CI has run once on a PR.
+   `Terraform fmt + validate` (plus the HCP Terraform check, `runbook-terraform.md` §1c). They
+   appear in the list after CI has run once on a PR.
 
 ### 1d. Turn it on and run the first deploy
 
