@@ -28,6 +28,17 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent  # infra/terraform
 API = "https://app.terraform.io/api/v2"
+
+
+def read_text(path: Path) -> str:
+    """Read a text file as UTF-8 whatever the OS locale (Windows defaults to cp1252).
+
+    Also accepts a UTF-8 BOM or UTF-16, which PowerShell editors and redirects can produce.
+    """
+    raw = Path(path).read_bytes()
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return raw.decode("utf-16")
+    return raw.decode("utf-8-sig")
 HOSTNAME = "app.terraform.io"
 
 
@@ -138,7 +149,7 @@ def token() -> str:
     if os.name == "nt":
         creds = Path(os.environ.get("APPDATA", "")) / "terraform.d" / "credentials.tfrc.json"
     try:
-        return json.loads(creds.read_text())["credentials"][HOSTNAME]["token"]
+        return json.loads(read_text(creds))["credentials"][HOSTNAME]["token"]
     except (OSError, KeyError, ValueError):
         sys.exit(f"No HCP token: run `terraform login` (looked in {creds}) "
                  "or set TF_TOKEN_app_terraform_io.")
@@ -169,13 +180,13 @@ def main() -> None:
                     help="also set remote execution, working dir, trigger paths, manual apply")
     args = ap.parse_args()
 
-    variables_tf = (HERE / "variables.tf").read_text()
-    values = parse_tfvars(Path(args.tfvars).read_text())
+    variables_tf = read_text(HERE / "variables.tf")
+    values = parse_tfvars(read_text(Path(args.tfvars)))
     unknown = set(values) - declared_vars(variables_tf)
     if unknown:
         sys.exit(f"{args.tfvars} sets undeclared variables: {sorted(unknown)}")
     secret = sensitive_vars(variables_tf)
-    org, ws_name = cloud_block((HERE / "versions.tf").read_text())
+    org, ws_name = cloud_block(read_text(HERE / "versions.tf"))
 
     hcp = Hcp(token())
     ws = hcp.call("GET", f"/organizations/{org}/workspaces/{ws_name}")["data"]
