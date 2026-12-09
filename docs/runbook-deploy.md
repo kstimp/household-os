@@ -166,7 +166,7 @@ In the repository, go to **Settings**:
 | `<service>: not healthy` (not actual-mcp) | A repo change broke a service | Revert the PR (§4a), or fix forward. |
 | Job fails at **Join tailnet** | The trust credential's subject doesn't match (e.g. the job isn't running in `production`), it was revoked, or `TS_CLIENT_ID`/`TS_AUDIENCE` are wrong | Re-check §1b.5 and the environment variables. |
 | `Permission denied` on SSH | The `ssh` ACL rule or the server's `tag:server` tag changed | Re-check §1b.2–3. |
-| Deploy job **skipped** | `DEPLOY_HOST` variable missing | §1d. |
+| Deploy job is green but only **Check setup** ran (notice: `DEPLOY_HOST isn't set`) | The `DEPLOY_HOST` variable is missing from the `production` environment, or is misspelled | §1d. |
 
 ## 4 — Rollback
 
