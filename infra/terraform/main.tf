@@ -197,7 +197,7 @@ resource "cloudflare_zero_trust_access_policy" "budget_family" {
 }
 
 # ---------------------------------------------------------------------------
-# Edge: College Fund app (college.stimpert.haus).
+# Edge: College Fund app (college.<domain>).
 # ---------------------------------------------------------------------------
 
 resource "cloudflare_record" "college" {
@@ -254,7 +254,7 @@ resource "cloudflare_zero_trust_access_policy" "college_family" {
 }
 
 # ---------------------------------------------------------------------------
-# Edge: Household OS hub landing page (apex — stimpert.haus).
+# Edge: Household OS hub landing page (apex — <domain>).
 #
 # Static hub page served by Caddy's file_server (no app container). Same edge
 # pattern as the college app above — proxied A record + 15-year Origin cert +

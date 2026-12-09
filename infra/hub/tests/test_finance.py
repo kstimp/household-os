@@ -120,4 +120,4 @@ def test_no_open_accounts():
 def test_example_plan_parses():
     from pathlib import Path
     example = Path(__file__).parent.parent / "reconcile-plan.example.json"
-    assert ReconcilePlan.load(str(example)).cadence("Cash - Vault") is None
+    assert ReconcilePlan.load(str(example)).cadence("Cash") is None

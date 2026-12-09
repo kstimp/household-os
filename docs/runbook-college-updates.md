@@ -91,7 +91,7 @@ ssh root@$IP
 
 # Set the college host for the Caddyfile (read from .env; see .env.example)
 sed -i '/^COLLEGE_HOST=/d' /opt/household-os/actual/.env 2>/dev/null
-echo COLLEGE_HOST=college.stimpert.haus >> /opt/household-os/actual/.env
+echo COLLEGE_HOST=college.example.com >> /opt/household-os/actual/.env
 
 # Build and start the college fund application
 cd /opt/household-os/actual
