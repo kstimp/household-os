@@ -87,29 +87,74 @@ Terraform's.
 
 1. On the server, enable Tailscale SSH (`install-tailscale.md` §6a) if you haven't already:
    `ssh root@$IP "tailscale set --ssh"`.
-2. In the Tailscale admin console go to **Access controls** and add the following to the
-   policy file. Merge each key into the existing one; don't duplicate keys.
+2. In the Tailscale admin console go to **Access controls** and make the policy match the
+   following. It's the default policy with CI added, with one change. The default allow-all
+   grant (`"src": ["*"]`) also covers **tagged** devices, so it would let CI runners reach every
+   device on the tailnet, on every port. Here the allow-all is for **people** only
+   (`autogroup:member`), so your own access doesn't change and CI gets exactly one thing: SSH
+   to the server.
    ```jsonc
-   "tagOwners": {
-     "tag:server": ["autogroup:admin"],
-     "tag:ci":     ["autogroup:admin"],
-   },
-   "grants": [
-     // CI may reach only the server, only SSH.
-     {"src": ["tag:ci"], "dst": ["tag:server"], "ip": ["tcp:22"]},
-   ],
-   "ssh": [
-     {"action": "accept", "src": ["tag:ci"],          "dst": ["tag:server"], "users": ["root"]},
-     // Tagging the server takes it out of autogroup:self, so keep your own access explicitly:
-     {"action": "check",  "src": ["autogroup:admin"], "dst": ["tag:server"], "users": ["root", "autogroup:nonroot"]},
-   ],
+   {
+   	"tagOwners": {
+   		"tag:server": ["autogroup:admin"],
+   		"tag:ci":     ["autogroup:admin"],
+   	},
+
+   	"grants": [
+   		// People's devices: unrestricted, as in the default policy.
+   		{"src": ["autogroup:member"], "dst": ["*"], "ip": ["*"]},
+   		// Deploy runners: only SSH, only to the server.
+   		{"src": ["tag:ci"], "dst": ["tag:server"], "ip": ["tcp:22"]},
+   	],
+
+   	"ssh": [
+   		// Default rule: SSH into your own devices (check mode).
+   		{
+   			"action": "check",
+   			"src":    ["autogroup:member"],
+   			"dst":    ["autogroup:self"],
+   			"users":  ["autogroup:nonroot", "root"],
+   		},
+   		// Tagging the server takes it out of autogroup:self, so keep your access explicitly.
+   		{
+   			"action": "check",
+   			"src":    ["autogroup:admin"],
+   			"dst":    ["tag:server"],
+   			"users":  ["autogroup:nonroot", "root"],
+   		},
+   		// Deploys: non-interactive, root, server only.
+   		{
+   			"action": "accept",
+   			"src":    ["tag:ci"],
+   			"dst":    ["tag:server"],
+   			"users":  ["root"],
+   		},
+   	],
+
+   	// Checked on every save: a policy that breaks these is rejected, not applied.
+   	"tests": [
+   		{"src": "tag:ci", "accept": ["tag:server:22"], "deny": ["tag:server:443", "tag:server:80"]},
+   	],
+   	"sshTests": [
+   		{"src": "tag:ci", "dst": ["tag:server"], "accept": ["root"]},
+   	],
+   }
    ```
-   If your policy still has the default allow-all `acls` / `grants` entry, your own devices keep
-   network access. If you've tightened it, also grant `autogroup:admin → tag:server tcp:22`.
+   If you've already customised your policy, merge these keys into it instead of replacing it,
+   and keep the rule that the only grant for `tag:ci` is `tag:server` on `tcp:22`.
+
+   Once the server is tagged it can't *open* connections to your laptops or phones. Replies to
+   connections you open still work, and nothing in the stack needs the server to reach your
+   devices.
+
+   **Order matters, so you don't lock yourself out:** save the policy first (the server isn't
+   tagged yet, so nothing changes), then do step 3, then step 4, and only then step 5.
 3. **Machines** ▸ `household-os` ▸ **Edit ACL tags** ▸ add `tag:server`. Tagged nodes don't key-expire,
-   which is what an always-on server wants.
-4. Check your own access still works: `ssh root@household-os "hostname"`. Your OpenSSH key and
-   the Hetzner console remain break-glass paths (`install-tailscale.md` §7).
+   which is what an always-on server wants. The machine should now show **Expiry disabled**.
+   Leave key expiry on for laptops and phones. CI runners are ephemeral and remove themselves.
+4. Check your own access still works: `ssh root@household-os "hostname"`. Check mode asks you to
+   re-authenticate in the browser. If it fails, remove the tag. Your OpenSSH key and the Hetzner
+   console remain break-glass paths (`install-tailscale.md` §7).
 5. **Settings** ▸ **Trust credentials** ▸ add a credential of type **OpenID Connect** (workload
    identity federation). This lets the workflow trade GitHub's own short-lived OIDC token for a
    Tailscale auth key, so no Tailscale secret is stored in GitHub.
