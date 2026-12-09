@@ -123,6 +123,7 @@ def test_api_flow_against_mock(tmp_path, monkeypatch):
     assert upd["id"] == "var-1" and upd["attributes"]["value"] == '"example.org"'
     ws = writes[("PATCH", "/api/v2/workspaces/ws-1")]["data"]["attributes"]
     assert ws["execution-mode"] == "remote" and ws["auto-apply"] is False
+    assert ws["file-triggers-enabled"] is False
     assert tok["data"]["type"] == "vars"
 
 

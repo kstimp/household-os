@@ -5,7 +5,8 @@
 **Storage:** Cloudflare R2 bucket `household-os-backups`, prefix `actual-backups/`  
 **Schedule:** Weekly, Sunday 03:00 UTC (systemd timer `actual-backup.timer`)
 
-Backups are raw archives of `/mnt/data/actual/` — not the UI export zip. See the
+Backups are raw archives of `/mnt/data/actual/` and `/mnt/data/college/`, plus the Hub's
+`/mnt/data/hub/reconcile-plan.json` when it exists — not the UI export zip. See the
 [note on restore vs. UI import](#backup-format-vs-ui-export) at the bottom.
 
 ---
@@ -79,9 +80,11 @@ ssh root@$IP
 The script lists available archives, prompts for confirmation, then:
 1. Stops `actual-server` and `actual-mcp`
 2. Moves `/mnt/data/actual/` aside as `actual.bak.<timestamp>`
-3. Extracts the chosen archive
-4. Restarts both containers
-5. Prints a roll-back command at the end
+3. Copies the current `/mnt/data/hub/reconcile-plan.json` aside as
+   `reconcile-plan.json.bak.<timestamp>`, if the archive contains one
+4. Extracts the chosen archive
+5. Restarts both containers
+6. Prints a roll-back command at the end
 
 ### Restore (specific archive)
 
