@@ -6,13 +6,15 @@
 #
 # The current data directory is moved aside as actual.bak.<timestamp> before
 # extraction, so you can roll back by stopping Actual, swapping directories,
-# and restarting.
+# and restarting. If the archive holds the Hub's reconcile plan, the current plan is
+# copied aside as reconcile-plan.json.bak.<timestamp> before it's overwritten.
 set -euo pipefail
 
 BUCKET="household-os-backups"
 PREFIX="${BACKUP_PREFIX:-actual-backups}"  # BACKUP_PREFIX=actual-predeploy for deploy.sh snapshots
 DATA_DIR_ACTUAL="/mnt/data/actual"
 DATA_DIR_COLLEGE="/mnt/data/college"
+RECONCILE_PLAN="/mnt/data/hub/reconcile-plan.json"
 COMPOSE_DIR="/opt/household-os/actual"
 
 log() { echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] $*"; }
@@ -66,7 +68,16 @@ if [ -d "${DATA_DIR_COLLEGE}" ]; then
   log "Existing college data moved aside: ${BACKUP_ASIDE_COLLEGE}"
 fi
 
-# Extract the backup (contains both 'actual/' and 'college/' directories).
+# Keep the current reconcile plan if the archive is about to overwrite it. The Hub
+# re-reads the file each run, so it needs no stop/start.
+BACKUP_ASIDE_PLAN=""
+if [ -f "${RECONCILE_PLAN}" ] && tar -tzf "${TMPFILE}" hub/reconcile-plan.json >/dev/null 2>&1; then
+  BACKUP_ASIDE_PLAN="${RECONCILE_PLAN}.bak.${BACKUP_TIMESTAMP}"
+  cp "${RECONCILE_PLAN}" "${BACKUP_ASIDE_PLAN}"
+  log "Existing reconcile plan copied aside: ${BACKUP_ASIDE_PLAN}"
+fi
+
+# Extract the backup ('actual/', 'college/' and, in newer archives, hub/reconcile-plan.json).
 log "Extracting archive..."
 tar -xzf "${TMPFILE}" -C /mnt/data
 rm -f "${TMPFILE}"
@@ -87,3 +98,6 @@ log "  2. Restore backup directories:"
 log "     mv ${DATA_DIR_ACTUAL} /mnt/data/actual.trash && mv ${BACKUP_ASIDE_ACTUAL} ${DATA_DIR_ACTUAL}"
 log "     mv ${DATA_DIR_COLLEGE} /mnt/data/college.trash && mv ${BACKUP_ASIDE_COLLEGE} ${DATA_DIR_COLLEGE}"
 log "  3. Start containers: docker compose start actual-server actual-mcp college-app"
+if [ -n "${BACKUP_ASIDE_PLAN}" ]; then
+  log "  Reconcile plan (no restart needed): mv ${BACKUP_ASIDE_PLAN} ${RECONCILE_PLAN}"
+fi

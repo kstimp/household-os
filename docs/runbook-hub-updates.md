@@ -159,8 +159,9 @@ Google login (Cloudflare Access), not return JSON.
    `docker-compose.yml`/`Caddyfile`, and `docker compose up -d --remove-orphans`.
 
 ### Backups
-Not included in `backup.sh` on purpose: `hub.db` holds only data derived from Actual. When the
-Hub gains data it owns, add Litestream (design §5.1) in the same change.
+`hub.db` is not included in `backup.sh` on purpose: it holds only data derived from Actual.
+When the Hub gains data it owns, add Litestream (design §5.1) in the same change. The one
+hand-written file, `reconcile-plan.json` (§5), *is* in the weekly backup.
 
 ---
 
@@ -221,8 +222,10 @@ often each one is expected to, in days; the "Reconcile due" tile counts accounts
 - No file means every account is on 31 days. A malformed file fails the finance worker run,
   so `/api/health` shows the error in `last_error` and the card goes stale until it's fixed.
 - The worker re-reads the file every run, so you don't need a restart. Changes show within 15 min.
-- The file lives on the data volume so Hub updates don't overwrite it. It isn't in
-  `backup.sh`, so keep a copy locally.
+- The file lives on the data volume so Hub updates don't overwrite it. `backup.sh` includes
+  it in the weekly archive; `restore.sh` restores it, copying the current one aside as
+  `reconcile-plan.json.bak.<timestamp>` first. To pick up this change, re-copy both scripts
+  (`docs/install-actual.md` Part 12).
 
 Create it from the example (copied with the Hub code in §1a/§2):
 

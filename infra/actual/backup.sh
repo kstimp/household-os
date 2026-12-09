@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Weekly Actual Budget backup to Cloudflare R2.
 # Pauses actual-server briefly for a consistent SQLite snapshot, archives
-# /mnt/data/actual/, uploads to R2, then prunes archives older than $KEEP weeks.
+# /mnt/data/actual/, /mnt/data/college/ and the Hub's reconcile plan, uploads to R2,
+# then prunes archives older than $KEEP weeks.
 # Managed by the actual-backup systemd timer (see docs/install-actual.md §12).
 set -euo pipefail
 
@@ -23,7 +24,12 @@ log "Starting backup (timestamp=${TIMESTAMP})"
 docker compose -f "${COMPOSE_DIR}/docker-compose.yml" pause actual-server college-app
 trap 'docker compose -f "${COMPOSE_DIR}/docker-compose.yml" unpause actual-server college-app 2>/dev/null || true' EXIT
 
-tar -czf "${ARCHIVE}" -C /mnt/data actual college
+# The Hub's reconcile plan is hand-written config, so it's backed up; hub.db is a cache
+# rebuilt from Actual, so it isn't. The plan is optional, so add it only if present.
+EXTRA=()
+[ -f /mnt/data/hub/reconcile-plan.json ] && EXTRA+=(hub/reconcile-plan.json)
+
+tar -czf "${ARCHIVE}" -C /mnt/data actual college "${EXTRA[@]}"
 log "Archive created: $(du -sh "${ARCHIVE}" | cut -f1)"
 
 docker compose -f "${COMPOSE_DIR}/docker-compose.yml" unpause actual-server college-app
