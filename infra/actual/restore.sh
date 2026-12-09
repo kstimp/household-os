@@ -10,7 +10,7 @@
 set -euo pipefail
 
 BUCKET="household-os-backups"
-PREFIX="actual-backups"
+PREFIX="${BACKUP_PREFIX:-actual-backups}"  # BACKUP_PREFIX=actual-predeploy for deploy.sh snapshots
 DATA_DIR_ACTUAL="/mnt/data/actual"
 DATA_DIR_COLLEGE="/mnt/data/college"
 COMPOSE_DIR="/opt/household-os/actual"
@@ -22,7 +22,7 @@ if [ $# -eq 1 ]; then
   ARCHIVE_NAME="$1"
 else
   log "No archive specified — finding the most recent backup in R2..."
-  ARCHIVE_NAME=$(rclone ls --s3-no-check-bucket "r2:${BUCKET}/${PREFIX}/" | sort | tail -n 1 | awk '{print $2}')
+  ARCHIVE_NAME=$(rclone lsf --s3-no-check-bucket "r2:${BUCKET}/${PREFIX}/" | sort | tail -n 1)
   if [ -z "${ARCHIVE_NAME}" ]; then
     echo "ERROR: no archives found in r2:${BUCKET}/${PREFIX}/" >&2
     exit 1
@@ -34,7 +34,7 @@ log "Restoring from: ${ARCHIVE_NAME}"
 # List available archives for reference.
 echo ""
 echo "Available archives in R2:"
-rclone ls --s3-no-check-bucket "r2:${BUCKET}/${PREFIX}/" | sort
+rclone lsf --s3-no-check-bucket "r2:${BUCKET}/${PREFIX}/" | sort
 echo ""
 read -r -p "Restore '${ARCHIVE_NAME}' to /mnt/data? This will stop Actual and College services. [yes/N] " CONFIRM
 if [ "${CONFIRM}" != "yes" ]; then

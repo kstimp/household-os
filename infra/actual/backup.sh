@@ -6,8 +6,10 @@
 set -euo pipefail
 
 BUCKET="household-os-backups"
-PREFIX="actual-backups"
-KEEP=8
+# Overridable so deploy.sh can keep pre-deploy snapshots apart from the weekly set
+# (each prefix prunes on its own).
+PREFIX="${BACKUP_PREFIX:-actual-backups}"
+KEEP="${BACKUP_KEEP:-8}"
 TIMESTAMP=$(date -u +%Y%m%dT%H%M%SZ)
 ARCHIVE="/tmp/actual-${TIMESTAMP}.tar.gz"
 COMPOSE_DIR="/opt/household-os/actual"
@@ -34,14 +36,15 @@ log "Uploaded to r2:${BUCKET}/${PREFIX}/actual-${TIMESTAMP}.tar.gz"
 rm -f "${ARCHIVE}"
 
 # Prune oldest archives, keeping the last $KEEP.
-COUNT=$(rclone ls --s3-no-check-bucket "r2:${BUCKET}/${PREFIX}/" | wc -l)
+# lsf prints bare names; archive names embed a UTC timestamp, so a name sort is a date
+# sort. (`rclone ls` prefixes the size, which made `sort` order by size.)
+COUNT=$(rclone lsf --s3-no-check-bucket "r2:${BUCKET}/${PREFIX}/" | wc -l)
 DELETE=$(( COUNT - KEEP ))
 if [ "${DELETE}" -gt 0 ]; then
   log "Pruning ${DELETE} old archive(s) (keeping ${KEEP})"
-  rclone ls --s3-no-check-bucket "r2:${BUCKET}/${PREFIX}/" \
+  rclone lsf --s3-no-check-bucket "r2:${BUCKET}/${PREFIX}/" \
     | sort \
     | head -n "${DELETE}" \
-    | awk '{print $2}' \
     | while IFS= read -r f; do
         rclone delete --s3-no-check-bucket "r2:${BUCKET}/${PREFIX}/${f}"
         log "Deleted: ${f}"
