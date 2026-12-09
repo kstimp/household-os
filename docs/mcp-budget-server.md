@@ -82,9 +82,10 @@ here is the MCP server's own auth. Defense in depth, outermost to innermost:
    policy); Google-direct is the documented rollback only — see "Auth" below. All clients
    authenticate via OAuth 2.1 PKCE. The interim Bearer token (`MCP_SSE_AUTHORIZATION`)
    is kept set until OIDC is verified end-to-end, then removed (see "Auth" and §7 below).
-3. **(Optional) Cloudflare Access service token.** A non-interactive header gate
-   at the edge (`CF-Access-Client-Id` / `CF-Access-Client-Secret`) in front of (2),
-   added by `var.enable_mcp_access_service_token` (ADR-0003). Off by default.
+3. **No edge Access gate on this host.** Cloudflare Access does not front the MCP
+   origin; (2) is the only auth check on requests. An earlier opt-in "service-token"
+   Access app (ADR-0003) was removed: its required bypass policy let every request
+   through, so it added no protection (issue #36).
 4. **Network isolation.** The container is not published to the host (no `ports:`);
    only Caddy reaches it, and its only outbound need is `actual-server`.
 5. **Secrets stay on the VPS** (`mcp.env`, gitignored), never on family laptops —
@@ -212,10 +213,9 @@ Prerequisite: Actual is up (install doc Parts 1–11), and you know your Actual
 ### 1. Provision the MCP host (Terraform)
 
 The Terraform in `infra/terraform/` already includes the `mcp-budget` DNS record
-and its Origin cert (no Access app by default — see ADR-0002). Two opt-in Access
-layers ship OFF: the ADR-0003 service-token layer (`enable_mcp_access_service_token`)
-and the **ADR-0005 SaaS-OIDC issuer** (`enable_mcp_saas_oidc` — the decided per-user
-auth path, enabled at the OIDC cutover in §7g, not now). From `infra/terraform/`:
+and its Origin cert (no Access app on the MCP origin — see ADR-0002). One opt-in
+Access app ships OFF: the **ADR-0005 SaaS-OIDC issuer** (`enable_mcp_saas_oidc` — the
+decided per-user auth path, enabled at the OIDC cutover in §7g, not now). From `infra/terraform/`:
 
 **bash:**
 ```bash

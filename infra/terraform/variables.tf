@@ -45,8 +45,9 @@ variable "mcp_subdomain" {
     <mcp_subdomain>.<domain>. NOTE: unlike the budget host, this one is deliberately
     NOT behind an interactive Cloudflare Access app — the gate is the MCP server's own
     Bearer/OIDC auth, because an MCP client is a non-browser client that an interactive
-    Access app would block. (An optional non-interactive SERVICE-TOKEN Access layer can
-    be turned on via var.enable_mcp_access_service_token — ADR-0003.)
+    Access app would block. There is no Access app on the MCP origin at all; the
+    ADR-0003 service-token app was removed because its bypass policy made it a no-op
+    (issue #36).
   EOT
   type        = string
   default     = "mcp-budget"
@@ -65,25 +66,6 @@ variable "actual_api_subdomain" {
 
 # ---- Access control -------------------------------------------------------
 
-variable "enable_mcp_access_service_token" {
-  description = <<-EOT
-    OPT-IN (ADR-0003): put the MCP host behind a Cloudflare Access application that
-    accepts a non-identity SERVICE TOKEN as a defense-in-depth layer in front of the
-    MCP server's own Bearer/OIDC gate. This is a DELIBERATE, NARROW reversal of
-    ADR-0002's "no Access app on the MCP host" rule — and is NOT the misconfiguration
-    the docs/mcp-budget-server.md troubleshooting table warns about (an interactive
-    Access app that bounces non-browser clients to the Google login page). The policy
-    here is `non_identity` + service token, so a client sending the CF-Access-Client-Id
-    / CF-Access-Client-Secret headers is admitted with NO browser redirect.
-
-    Leave false until you have confirmed your MCP client (Claude.ai / Desktop
-    connector) can attach those two custom headers; otherwise enabling this will block
-    a client that cannot. The budget host's Access app is unaffected either way.
-  EOT
-  type        = bool
-  default     = false
-}
-
 variable "enable_mcp_saas_oidc" {
   description = <<-EOT
     ADR-0005 (the decision): stand up a Cloudflare Access **SaaS** application (OIDC
@@ -93,9 +75,7 @@ variable "enable_mcp_saas_oidc" {
     AUTH_BUDGET_ACL), JWKS is same-origin, and access/refresh token lifetimes are
     configurable to "stop re-auth prompts."
 
-    This is a SaaS (OIDC) app, NOT the self-hosted app that failed in ADR-0003, and NOT
-    the same thing as var.enable_mcp_access_service_token (ADR-0003's interim edge
-    service-token layer). It leaves the MCP origin's proxied DNS record untouched — auth
+    This is a SaaS (OIDC) app, NOT the self-hosted app that failed in ADR-0003. It leaves the MCP origin's proxied DNS record untouched — auth
     happens out of band at the CF SaaS endpoints via the OAuth 2.1 PKCE flow.
 
     Defaults OFF: enabling it creates the SaaS app + client credentials. Turn on at

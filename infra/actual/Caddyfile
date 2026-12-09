@@ -17,11 +17,9 @@
 
 # AI-facing MCP budget server (ADR-0002). Host: MCP_HOST. This is a plain JSON/HTTP MCP
 # endpoint — no SharedArrayBuffer, so none of the COOP/COEP concerns above apply.
-# By default there is NO interactive Cloudflare Access app on this host: the MCP
-# server's own Bearer/OIDC token is the gate (an interactive Access app would block
-# the non-browser MCP client). An OPTIONAL non-interactive service-token Access layer
-# can sit in front at the Cloudflare edge (ADR-0003, var.enable_mcp_access_service_token);
-# it is transparent to Caddy — the client just adds CF-Access-Client-Id/Secret headers.
+# There is NO Cloudflare Access app on this host: the MCP server's own Bearer/OIDC
+# token is the only gate (an interactive Access app would block the non-browser MCP
+# client).
 {$MCP_HOST} {
 	tls /certs/mcp-origin.pem /certs/mcp-origin.key
 

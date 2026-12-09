@@ -180,3 +180,15 @@ items 1 (leave Actual on Cloudflare Access) and 3 (credentialed, reversible cuto
 principle) remain valid context. This ADR is Superseded rather than Rejected because the
 lessons learned directly inform ADR-0004 and the Google-as-issuer path is the continuation
 of this ADR's intent.
+
+## Addendum (2026-12-09): service-token layer removed
+
+The Terraform service-token option this ADR adopted as an "interim/extra layer"
+(`var.enable_mcp_access_service_token`: a self-hosted Access app on the MCP host with a
+`non_identity` service-token policy) has been **removed** (issue #36). To keep the Claude
+connector working, which cannot send `CF-Access-Client-Id`/`Secret` headers, the app also
+carried a `bypass` policy for `everyone`. With both policies in place, requests without the
+token reached the origin anyway, so the token was never required and the flag gave a false
+sense of defense in depth. Nothing depended on the app's AUD: the ADR-0005 SaaS-OIDC app has
+its own client ID. The MCP origin now has no Access app at all (ADR-0002, ADR-0005), and the
+MCP server's own Bearer/OIDC check is the only gate, as it effectively already was.
