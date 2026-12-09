@@ -64,7 +64,10 @@ the HCP Terraform GitHub App on `kstimp/household-os` when asked) ▸ select the
 - Leave the working directory and trigger patterns as 1a set them.
 
 Then, in GitHub's branch protection for `main` (`runbook-deploy.md` §1c), add the HCP check
-(`Terraform Cloud/kstimpert-org/household-os`) as required. It shows up after the first PR
+(`Terraform Cloud/kstimpert-org/household-os`) as required. That name needs the org's
+**Settings ▸ Version Control ▸ Aggregated commit status** turned **off**. With it on, the check
+is named `Terraform Cloud/kstimpert-org/repo-id-…` and the required one never reports. The check
+shows up after the first PR
 that touches `infra/terraform/`.
 
 ### 1d. Retire the local tfvars
@@ -110,4 +113,5 @@ includes `-raw` for the origin certs and keys the install guides export.
 | Plan wants to change resources right after migrating | A variable differs from your old tfvars (often a list or number typed differently) | Compare against `terraform.tfvars.bak`, fix it in HCP, re-plan (§1b). |
 | `No value for required variable` in an HCP run | The variable isn't in the workspace | Add it under **Variables** (or re-run the script), then re-plan. |
 | PR shows no HCP check | The PR doesn't touch `infra/terraform/`, or the VCS connection or speculative plans setting is off | Check §1c. |
+| Required `Terraform Cloud/…/household-os` check stuck on "Expected — waiting for status" | Aggregated commit status is on (the status is named `…/repo-id-…`), or it was on when the PR's plan ran | Turn it off (§1c). Statuses already posted aren't renamed, so push a new commit touching `infra/terraform/` to get a fresh plan. |
 | Locked out after an apply (SSH or origin) | A firewall change | Hetzner web console (`install-tailscale.md` §7), or set `admin_ip_cidr`/`ssh_over_tailscale_only` in HCP and run §3. |

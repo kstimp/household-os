@@ -29,6 +29,8 @@ terraform {
   #   HCP, not a local terraform.tfvars. See docs/runbook-terraform.md.
   # - `terraform plan` from your machine still works (a speculative remote plan);
   #   `terraform apply` from the CLI is refused for a VCS-connected workspace.
+  # - The PR check is "Terraform Cloud/<org>/<workspace>" only while the org's
+  #   "aggregated commit status" setting is off; branch protection requires that name.
   cloud {
     organization = "kstimpert-org"
     workspaces {
