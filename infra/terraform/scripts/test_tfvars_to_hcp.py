@@ -49,19 +49,19 @@ def test_rejects_bad_input(bad):
 
 def test_example_tfvars_matches_declared_variables():
     tf = HERE.parent
-    values = mod.parse_tfvars((tf / "terraform.tfvars.example").read_text())
-    declared = mod.declared_vars((tf / "variables.tf").read_text())
+    values = mod.parse_tfvars(mod.read_text(tf / "terraform.tfvars.example"))
+    declared = mod.declared_vars(mod.read_text(tf / "variables.tf"))
     assert set(values) <= declared
 
 
 def test_sensitive_vars_from_variables_tf():
-    sens = mod.sensitive_vars((HERE.parent / "variables.tf").read_text())
+    sens = mod.sensitive_vars(mod.read_text(HERE.parent / "variables.tf"))
     assert {"hcloud_token", "cloudflare_api_token"} <= sens
     assert "domain" not in sens
 
 
 def test_cloud_block():
-    assert mod.cloud_block((HERE.parent / "versions.tf").read_text()) == ("kstimpert-org", "household-os")
+    assert mod.cloud_block(mod.read_text(HERE.parent / "versions.tf")) == ("kstimpert-org", "household-os")
 
 
 def test_api_flow_against_mock(tmp_path, monkeypatch):
@@ -124,3 +124,20 @@ def test_api_flow_against_mock(tmp_path, monkeypatch):
     ws = writes[("PATCH", "/api/v2/workspaces/ws-1")]["data"]["attributes"]
     assert ws["execution-mode"] == "remote" and ws["auto-apply"] is False
     assert tok["data"]["type"] == "vars"
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "utf-16"])
+def test_read_text_is_locale_independent(tmp_path, encoding):
+    # Windows' default codec is cp1252; files here are UTF-8 (variables.tf has emoji),
+    # and PowerShell can write a BOM or UTF-16.
+    p = tmp_path / "t.tfvars"
+    p.write_bytes('domain = "example.org" # ⚠️ café\n'.encode(encoding))
+    assert mod.read_text(p) == 'domain = "example.org" # ⚠️ café\n'
+    assert mod.parse_tfvars(mod.read_text(p)) == {"domain": '"example.org"'}
+
+
+def test_repo_files_decode_as_utf8():
+    tf = HERE.parent
+    text = mod.read_text(tf / "variables.tf")
+    assert not text.isascii()  # the case that broke on Windows
+    assert mod.sensitive_vars(text)
