@@ -34,8 +34,10 @@ feature branch ──PR──▶ CI (ci.yml) ──merge──▶ main ──▶
   parse, `shellcheck`, and `terraform fmt`/`validate`. The deploy workflow runs the same
   CI on the commit first and deploys only if it passes.
 
-**Transport:** the GitHub runner joins the tailnet as an ephemeral `tag:ci` node (Tailscale
-OAuth client), then uses Tailscale SSH to reach the server (`tag:server`). It uploads a tarball
+**Transport:** the GitHub runner joins the tailnet as an ephemeral `tag:ci` node using
+**workload identity federation**: the job's GitHub OIDC token is exchanged for a Tailscale
+auth key, and the trust policy accepts only this repository's `production` environment.
+No Tailscale secret is stored in GitHub. The runner then uses Tailscale SSH to reach the server (`tag:server`). It uploads a tarball
 of the four `infra/` directories to `/opt/household-os/releases/<sha>/` and runs that release's
 `actual/deploy.sh`.
 
@@ -69,9 +71,10 @@ the per-runbook `sed` edits.
   that runs in the `production` environment, can run commands as root on the server. Mitigations:
   - Branch protection on `main` that requires PRs and CI.
   - The `production` environment restricted to `main`.
-  - Tailscale credentials stored only as environment secrets.
+  - No stored Tailscale credential. The federated trust is bound to the `production`
+    environment, which only `main` can use.
   - The ACL lets `tag:ci` reach only `tag:server` port 22.
-  - Revoking the OAuth client cuts access at once.
+  - Deleting the trust credential in Tailscale cuts access at once.
 - **Secrets stay on the server.** `*.env`, `.env` and `certs/` are never in the release, and
   the workflow never reads them.
 - **Terraform is not automated (yet).** State is in the HCP Terraform workspace

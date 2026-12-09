@@ -110,8 +110,15 @@ Terraform's.
    which is what an always-on server wants.
 4. Check your own access still works: `ssh root@household-os "hostname"`. Your OpenSSH key and
    the Hetzner console remain break-glass paths (`install-tailscale.md` §7).
-5. **Settings** ▸ **OAuth clients** ▸ **Generate OAuth client**: scope **Keys ▸ Auth Keys: Write**,
-   tag `tag:ci`. Copy the client ID and secret. The secret is shown once.
+5. **Settings** ▸ **Trust credentials** ▸ add a credential of type **OpenID Connect** (workload
+   identity federation). This lets the workflow trade GitHub's own short-lived OIDC token for a
+   Tailscale auth key, so no Tailscale secret is stored in GitHub.
+   - **Issuer:** GitHub Actions (`https://token.actions.githubusercontent.com`)
+   - **Subject:** `repo:kstimp/household-os:environment:production`. Only jobs running in this
+     repo's `production` environment can join, which ties it to the `main`-only rule in §1c.
+   - **Scope:** Keys ▸ Auth Keys: **Write**, tag `tag:ci`
+
+   Copy the **client ID** and **audience** it shows. Neither is secret.
 
 ### 1c. GitHub: environment, secrets, branch protection
 
@@ -119,7 +126,8 @@ In the repository, go to **Settings**:
 
 1. **Environments** ▸ **New environment** ▸ `production`.
    - **Deployment branches and tags** ▸ *Selected branches* ▸ add `main`.
-   - **Environment secrets:** `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` (from 1b.5).
+   - **Environment variables:** `TS_CLIENT_ID` and `TS_AUDIENCE` (from 1b.5). These are
+     variables, not secrets: the deploy needs **no** GitHub secrets.
 2. **Branches** (or **Rules ▸ Rulesets**) ▸ protect `main`: require a pull request, and require
    these status checks: `Hub tests`, `College app installs`, `Compose, Caddyfile and scripts`,
    `Terraform fmt + validate`. They appear in the list after CI has run once on a PR.
@@ -155,7 +163,8 @@ In the repository, go to **Settings**:
 | `actual-mcp: … rolled back and healthy` | Upstream released an `actual-mcp` image that doesn't start with your config | Read `docker compose logs actual-mcp` in the run log and upstream's release notes. Usually a renamed or newly required env var, so edit `mcp.env` on the server and re-run. Until then every nightly run rolls back again (red but harmless). |
 | `ROLLBACK FAILED` / `STILL unhealthy after rollback` | `actual-mcp` is down | §4b. |
 | `<service>: not healthy` (not actual-mcp) | A repo change broke a service | Revert the PR (§4a), or fix forward. |
-| Job fails at **Join tailnet** or `Permission denied` on SSH | Tailscale OAuth secret revoked or expired, or the ACL/tag changed | Re-check §1b and the environment secrets. |
+| Job fails at **Join tailnet** | The trust credential's subject doesn't match (e.g. the job isn't running in `production`), it was revoked, or `TS_CLIENT_ID`/`TS_AUDIENCE` are wrong | Re-check §1b.5 and the environment variables. |
+| `Permission denied` on SSH | The `ssh` ACL rule or the server's `tag:server` tag changed | Re-check §1b.2–3. |
 | Deploy job **skipped** | `DEPLOY_HOST` variable missing | §1d. |
 
 ## 4 — Rollback
