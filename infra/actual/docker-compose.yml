@@ -119,6 +119,9 @@ services:
       ACTUAL_API_URL: "http://actual-http-api:5007/v1"
       HUB_DB_PATH: "/app/data/hub.db"
       FINANCE_INTERVAL_SECONDS: "900"
+      # Per-account reconcile cadence; optional (missing = every account on 31 days).
+      # On the data volume so Hub updates don't overwrite it. See runbook-hub-updates.md §5.
+      RECONCILE_PLAN_PATH: "/app/data/reconcile-plan.json"
     volumes:
       - /mnt/data/hub:/app/data
 

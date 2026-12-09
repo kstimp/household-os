@@ -182,7 +182,7 @@
             <div class="kpi" id="kpi-uncat"><dt>Uncategorized</dt><dd>&mdash;</dd></div>
             <div class="kpi" id="kpi-overspent"><dt>Overspent</dt><dd>&mdash;</dd></div>
             <div class="kpi" id="kpi-unrec"><dt>Unreconciled</dt><dd>&mdash;</dd></div>
-            <div class="kpi" id="kpi-reconciled"><dt>Reconciled</dt><dd>&mdash;</dd></div>
+            <div class="kpi" id="kpi-reconciled"><dt>Reconcile due</dt><dd>&mdash;</dd></div>
           </dl>
         </div>
         <div class="door-foot">
@@ -294,8 +294,6 @@
     // Real data from the Hub backend: a snapshot refreshed every 15 min by its
     // finance worker from Actual (read-only). Missing or stale snapshots are
     // said out loud rather than shown as current (design §5.2).
-    var RECONCILE_ALERT_DAYS = 31;
-
     function kpi(id, value, unit, alert, title) {
       var el = document.getElementById(id);
       if (!el) return;
@@ -317,14 +315,6 @@
       return h < 48 ? h + ' h ago' : Math.round(h / 24) + ' days ago';
     }
 
-    function daysSince(isoDate) {
-      // Local-midnight parse so "today" counts as 0 regardless of timezone.
-      var p = isoDate.split('-');
-      var then = new Date(+p[0], +p[1] - 1, +p[2]);
-      var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      return Math.round((today - then) / 86400000);
-    }
-
     if (window.fetch) {
       fetch('/api/budget/kpis', { cache: 'no-store' })
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
@@ -334,20 +324,24 @@
               d.overspent_categories === 1 ? 'category' : 'categories',
               d.overspent_categories > 0,
               (d.overspent_category_names || []).join(', '));
-          kpi('kpi-unrec', d.unreconciled_transactions, 'txns', false);
+          var accts = d.accounts || [];
+          kpi('kpi-unrec', d.unreconciled_transactions, 'txns', false,
+              accts.filter(function (a) { return a.unreconciled > 0; })
+                .sort(function (a, b) { return b.unreconciled - a.unreconciled; })
+                .map(function (a) { return a.account + ': ' + a.unreconciled; })
+                .join('\n'));
 
-          var s = d.stalest_reconciliation;
-          var detail = (d.accounts || []).map(function (a) {
-            return a.account + ': ' + (a.last_reconciled || 'never');
+          // Each account is judged against its own cadence (the Hub's reconcile plan).
+          var detail = accts.map(function (a) {
+            var last = a.last_reconciled ? a.days_since + ' d ago' : 'never';
+            var plan = a.cadence_days ? 'every ' + a.cadence_days + ' d' : 'not tracked';
+            return (a.overdue ? '\u26a0 ' : '') + a.account + ': ' + last + ' (' + plan + ')';
           }).join('\n');
-          if (!s) {
+          var n = d.overdue_accounts;
+          if (n === undefined) {
             kpi('kpi-reconciled', '\u2014', '', false);
-          } else if (!s.last_reconciled) {
-            kpi('kpi-reconciled', 'Never', s.account, true, detail);
           } else {
-            var days = daysSince(s.last_reconciled);
-            kpi('kpi-reconciled', days, 'days ago', days > RECONCILE_ALERT_DAYS,
-                'Oldest: ' + s.account + '\n' + detail);
+            kpi('kpi-reconciled', n, n === 1 ? 'account' : 'accounts', n > 0, detail);
           }
 
           var age = Math.max(0, Math.round((now - new Date(d.generated_at)) / 60000));

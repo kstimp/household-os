@@ -75,6 +75,9 @@ ACTUAL_BUDGET_SYNC_ID=<your Sync ID — same as in actual-http-api.env>
 ACTUAL_BUDGET_ENCRYPTION_PASSWORD=<only if E2E encryption is on, else blank>
 ```
 
+Optionally set per-account reconcile cadences now (§5); without a plan every account is
+expected monthly.
+
 If you skip this step the Hub still starts; the finance worker is disabled and
 `/api/health` reports `"finance": {"configured": false}`.
 
@@ -187,5 +190,57 @@ uvicorn hub.main:create_app --factory --reload
 |---|---|
 | Uncategorized | Transactions in on-budget accounts with no category, excluding transfers between two on-budget accounts (matches Actual's "uncategorized" view; split parents are judged by their children). |
 | Overspent | Visible expense categories with a negative balance in the current month (UTC). |
-| Unreconciled | Transactions not yet reconciled in open on-budget accounts. |
-| Reconciled | Days since the newest reconciled transaction in the stalest open on-budget account; "Never" if one has none. Proxy for Actual's `last_reconciled`, which the API doesn't expose. |
+| Unreconciled | Transactions not yet reconciled (cleared or not) in open on-budget accounts. Hover for the per-account breakdown. |
+| Reconcile due | Open on-budget accounts past their reconcile cadence (§5) that have unreconciled transactions. "Last reconciled" is the newest reconciled transaction's date — a proxy for Actual's `last_reconciled`, which the API doesn't expose, so it reads a few days earlier than the day you actually reconciled. Hover for every account's status. |
+
+---
+
+## 5 — Reconcile plan
+
+Not every account needs reconciling monthly. `/mnt/data/hub/reconcile-plan.json` says how
+often each one is expected to, in days; the "Reconcile due" tile counts accounts past theirs.
+
+```json
+{
+  "default_days": 31,
+  "accounts": {
+    "Ally Savings": 90,
+    "Fidelity HSA - Chelsea": 365,
+    "Cash - Vault": null
+  }
+}
+```
+
+- Keys are account names exactly as Actual shows them (emoji included). A name that matches no
+  account is logged as a warning (`docker compose logs hub`) and otherwise ignored.
+- Unlisted accounts get `default_days`. `null` means "don't track" (it still counts toward
+  Unreconciled).
+- No file means every account is on 31 days. A malformed file fails the finance worker run,
+  so `/api/health` shows the error in `last_error` and the card goes stale until it's fixed.
+- The worker re-reads the file every run, so you don't need a restart. Changes show within 15 min.
+- The file lives on the data volume so Hub updates don't overwrite it. It isn't in
+  `backup.sh`, so keep a copy locally.
+
+Create it from the example (copied with the Hub code in §1a/§2):
+
+**bash (macOS/Linux):**
+```bash
+ssh root@$IP "cp -n /opt/household-os/hub/reconcile-plan.example.json /mnt/data/hub/reconcile-plan.json"
+ssh -t root@$IP "nano /mnt/data/hub/reconcile-plan.json"
+```
+
+**PowerShell 7 (Windows):**
+```powershell
+ssh root@$IP "cp -n /opt/household-os/hub/reconcile-plan.example.json /mnt/data/hub/reconcile-plan.json"
+ssh -t root@$IP "nano /mnt/data/hub/reconcile-plan.json"
+```
+
+Validate after editing:
+```bash
+ssh root@$IP "python3 -m json.tool /mnt/data/hub/reconcile-plan.json > /dev/null && echo ok"
+```
+
+This update also changes `docker-compose.yml` (the `RECONCILE_PLAN_PATH` variable). When you
+apply it, copy the compose file too and recreate the container:
+`scp infra/actual/docker-compose.yml root@$IP:/opt/household-os/actual/`, then
+`docker compose up -d hub`.
