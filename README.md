@@ -89,8 +89,9 @@ deploy the Docker stack over SSH.
 ```
 infra/
   terraform/   # Hetzner VPS + volume, Cloudflare DNS/Access/Origin-cert/R2
-  actual/      # docker-compose + Caddyfile for Actual + Caddy; backup/restore scripts
+  actual/      # docker-compose + Caddyfile for Actual + Caddy; backup/restore/deploy scripts
   college/     # standalone college-fund calculator (Node/Express + SQLite)
+.github/workflows/  # CI on PRs; deploy on merge to main (ADR-0010)
 docs/
   design-doc            # the full system design specification
   install-*.md          # from-zero setup runbooks
@@ -105,6 +106,7 @@ docs/
 
 Day-two runbooks live in [`docs/`](docs/):
 
+- [Continuous deployment (merge to `main` deploys)](docs/runbook-deploy.md)
 - [Backups & restore](docs/runbook-backups.md)
 - [OS security updates](docs/runbook-os-updates.md)
 - [Harden admin SSH with Tailscale](docs/install-tailscale.md)

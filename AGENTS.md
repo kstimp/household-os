@@ -26,6 +26,7 @@ infra/actual/      # docker-compose + Caddyfile for Actual + Caddy; backup/resto
 infra/college/     # standalone Node/Express + SQLite college-fund calculator
 infra/landing/     # static hub landing page (apex), served by Caddy file_server
 infra/hub/         # Hub backend: Python/FastAPI + SQLite, served at /api on the apex
+.github/workflows/ # ci.yml on PRs; deploy.yml deploys main to the VPS (ADR-0010)
 docs/              # design-doc, install-*.md setup guides, runbook-*.md ops guides
 docs/decisions/    # Architecture Decision Records
 ```
@@ -71,7 +72,10 @@ docs/decisions/    # Architecture Decision Records
 
 ## Verification before you claim done
 
-There is no heavy CI. Verify with the right lightweight check and report what you ran:
+**Merging to `main` deploys to production** (ADR-0010, `docs/runbook-deploy.md`). There is
+no staging, so `main` must always be deployable. CI (`.github/workflows/ci.yml`) runs the
+checks below on every PR, but run the relevant ones yourself before pushing and report what
+you ran:
 
 - Terraform: `terraform fmt -check`, `terraform validate`, and read the `plan` — never
   `apply` from an unreviewed plan.

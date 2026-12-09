@@ -71,16 +71,15 @@ scp infra\actual\docker-compose.yml root@${IP}:/opt/household-os/actual/docker-c
 scp infra\actual\Caddyfile root@${IP}:/opt/household-os/actual/Caddyfile
 ```
 
-### 1c. Replace the apex placeholder & (re)launch Caddy
-The Caddyfile ships with an `example.com { … }` apex block. Replace **only** that bare-apex
-line — the `^` anchor and the trailing space before `{` keep `sed` from touching the
-`*.example.com` subdomain blocks above it.
+### 1c. Set the apex host & (re)launch Caddy
+The Caddyfile reads the apex site's address from `LANDING_HOST` in
+`/opt/household-os/actual/.env` (see `.env.example`).
 
 ```bash
 ssh root@$IP
 
-# Rewrite ONLY the bare-apex site line (anchored — leaves money./college./… untouched)
-sed -i 's/^example.com {/stimpert.haus {/' /opt/household-os/actual/Caddyfile
+sed -i '/^LANDING_HOST=/d' /opt/household-os/actual/.env 2>/dev/null
+echo LANDING_HOST=stimpert.haus >> /opt/household-os/actual/.env
 
 # Recreate Caddy so it picks up the new ../landing mount + the apex site block
 cd /opt/household-os/actual
@@ -106,6 +105,10 @@ provider's `MX`/`TXT`, a Cloudflare redirect rule, or a leftover placeholder `A`
 ---
 
 ## 2 — Applying updates (subsequent releases)
+
+> **With continuous deployment set up ([`runbook-deploy.md`](runbook-deploy.md)), merging to
+> `main` does this for you.** The manual steps below are the fallback when the pipeline isn't
+> available.
 
 The page is static — editing `infra/landing/public/` and re-syncing is enough; **no rebuild**.
 Caddy serves the mounted files directly, so a fresh `scp` is picked up on the next request

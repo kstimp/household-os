@@ -151,19 +151,19 @@ ssh root@$IP 'chmod 600 /opt/household-os/actual/certs/actual-api-origin.key'
 
 ## Part 4 — Update the Caddyfile
 
-The Caddyfile ships with a `actual-api.example.com` placeholder. Replace it with your real
-host:
+The Caddyfile reads this site's address from `ACTUAL_API_HOST` in
+`/opt/household-os/actual/.env`. Set it:
 
 **bash:**
 ```bash
 ACTUAL_API_HOST=$(terraform output -raw actual_api_host)
-ssh root@$IP "sed -i 's/actual-api.example.com/$ACTUAL_API_HOST/' /opt/household-os/actual/Caddyfile"
+ssh root@$IP "sed -i '/^ACTUAL_API_HOST=/d' /opt/household-os/actual/.env 2>/dev/null; echo ACTUAL_API_HOST=$ACTUAL_API_HOST >> /opt/household-os/actual/.env"
 ```
 
 **PowerShell:**
 ```powershell
 $actualApiHost = terraform output -raw actual_api_host
-ssh root@$IP "sed -i 's/actual-api.example.com/$actualApiHost/' /opt/household-os/actual/Caddyfile"
+ssh root@$IP "sed -i '/^ACTUAL_API_HOST=/d' /opt/household-os/actual/.env 2>/dev/null; echo ACTUAL_API_HOST=$actualApiHost >> /opt/household-os/actual/.env"
 ```
 
 Verify the Caddyfile looks right:

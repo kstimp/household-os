@@ -84,13 +84,14 @@ scp infra\actual\backup.sh root@${IP}:/opt/household-os/actual/backup.sh
 scp infra\actual\restore.sh root@${IP}:/opt/household-os/actual/restore.sh
 ```
 
-### 1c. Replace domain placeholder and launch
-SSH into the VPS, update the placeholder domain in the Caddyfile, build, and launch:
+### 1c. Set the college host and launch
+SSH into the VPS, set the college host in `.env`, build, and launch:
 ```bash
 ssh root@$IP
 
-# Replace college.example.com with the real domain college.stimpert.haus
-sed -i 's/college.example.com/college.stimpert.haus/' /opt/household-os/actual/Caddyfile
+# Set the college host for the Caddyfile (read from .env; see .env.example)
+sed -i '/^COLLEGE_HOST=/d' /opt/household-os/actual/.env 2>/dev/null
+echo COLLEGE_HOST=college.stimpert.haus >> /opt/household-os/actual/.env
 
 # Build and start the college fund application
 cd /opt/household-os/actual
@@ -104,6 +105,10 @@ docker compose logs caddy
 ---
 
 ## 2 — Applying updates (subsequent releases)
+
+> **With continuous deployment set up ([`runbook-deploy.md`](runbook-deploy.md)), merging to
+> `main` does this for you.** The manual steps below are the fallback when the pipeline isn't
+> available.
 
 When you make changes to the frontend (`public/`) or backend (`src/`) code and want to deploy them:
 

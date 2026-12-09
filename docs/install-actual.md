@@ -378,32 +378,32 @@ scp $env:TEMP\origin.key root@${IP}:/opt/household-os/actual/certs/origin.key
 ssh root@$IP 'chmod 600 /opt/household-os/actual/certs/origin.key'
 ```
 
-Update the Caddyfile with your actual host (the file ships with the placeholder
-`budget.example.com`):
+Tell the Caddyfile your host. The Caddyfile reads its site addresses from
+`/opt/household-os/actual/.env` (see `.env.example`), so you set them there instead of editing it:
 
 **bash (macOS/Linux):**
 ```bash
 BUDGET_HOST=$(terraform output -raw budget_host)
-ssh root@$IP "sed -i 's/budget.example.com/$BUDGET_HOST/' /opt/household-os/actual/Caddyfile"
+ssh root@$IP "sed -i '/^BUDGET_HOST=/d' /opt/household-os/actual/.env 2>/dev/null; echo BUDGET_HOST=$BUDGET_HOST >> /opt/household-os/actual/.env"
 ```
 
 **PowerShell 7 (Windows):**
 ```powershell
 # NOTE: don't name this $HOST — that's a read-only PowerShell automatic variable.
 $budgetHost = terraform output -raw budget_host
-ssh root@$IP "sed -i 's/budget.example.com/$budgetHost/' /opt/household-os/actual/Caddyfile"
+ssh root@$IP "sed -i '/^BUDGET_HOST=/d' /opt/household-os/actual/.env 2>/dev/null; echo BUDGET_HOST=$budgetHost >> /opt/household-os/actual/.env"
 ```
 
-Verify the Caddyfile looks right (same single-quoted command in both shells):
+Verify it (same single-quoted command in both shells):
 
 ```bash
-ssh root@$IP 'cat /opt/household-os/actual/Caddyfile'
-# Should show your domain in the site block, e.g.:
-#   budget.yourdomain.com {
-#     reverse_proxy actual-server:5006
-#     tls /etc/caddy/certs/origin.pem /etc/caddy/certs/origin.key
-#   }
+ssh root@$IP 'cat /opt/household-os/actual/.env'
+# Should show e.g.:
+#   BUDGET_HOST=money.yourdomain.com
 ```
+
+The other hosts (`MCP_HOST`, `COLLEGE_HOST`, …) get added as you install those pieces. Once
+they're all set, deploys can be automated (`runbook-deploy.md`).
 
 ---
 

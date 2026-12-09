@@ -28,15 +28,14 @@ services:
   # non-browser client Access would otherwise block). Its own Bearer/OIDC token is
   # the gate. Secrets come from mcp.env (gitignored; copy from mcp.env.example).
   actual-mcp:
-    # Pinned to a reviewed semver tag (ADR-0002 supply-chain note; ADR-0005).
-    # 0.27.1 (reviewed from 0.22.31; SaaS-OIDC cutover was verified on 0.22.11, see
-    # docs/mcp-budget-server.md §7g). 0.27.1 replaces the mcp-auth library with a
-    # built-in bearer module; the jose JWT check and the OIDC_* semantics are unchanged.
-    # Since 0.22.x, OIDC_RESOURCE must be an absolute URL and OIDC_SCOPES is a
-    # comma-separated, ENFORCED list; since 0.22.37 an invalid AUTH_BUDGET_ACL refuses
-    # startup. Bump deliberately after reading release notes and re-running the smoke +
-    # OIDC acceptance tests (docs/runbook-mcp-updates.md).
-    image: ghcr.io/agigante80/actual-mcp-server:0.27.1
+    # Tracks upstream's stable `latest` channel (ADR-0009, superseding the reviewed-pin
+    # mitigation in ADR-0002). Not `development`, which is upstream's pre-release channel.
+    # The nightly deploy run pulls it, backs up first, and rolls back to the previous
+    # image if the new container isn't healthy (infra/actual/deploy.sh). Things that
+    # still bite on a new release: an env var renamed or newly required (it refuses to
+    # start, so it rolls back), and the bundled @actual-app/api drifting from
+    # actual-server. Check `docker compose logs actual-mcp` after a failed nightly run.
+    image: ghcr.io/agigante80/actual-mcp-server:latest
     restart: unless-stopped
     depends_on:
       - actual-server
@@ -125,6 +124,14 @@ services:
   caddy:
     image: caddy:2
     restart: unless-stopped
+    # Site addresses for the Caddyfile, from .env next to this file (gitignored; copy
+    # .env.example). Defaults are the old placeholders so a partial install still parses.
+    environment:
+      BUDGET_HOST: ${BUDGET_HOST:-money.example.com}
+      MCP_HOST: ${MCP_HOST:-mcp-budget.example.com}
+      COLLEGE_HOST: ${COLLEGE_HOST:-college.example.com}
+      ACTUAL_API_HOST: ${ACTUAL_API_HOST:-actual-api.example.com}
+      LANDING_HOST: ${LANDING_HOST:-example.com}
     depends_on:
       - actual-server
       - actual-mcp

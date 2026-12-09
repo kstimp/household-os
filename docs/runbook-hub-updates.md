@@ -54,10 +54,9 @@ scp infra\actual\Caddyfile root@${IP}:/opt/household-os/actual/Caddyfile
 scp infra\actual\hub.env.example root@${IP}:/opt/household-os/actual/hub.env.example
 ```
 
-> **The Caddyfile you just copied has placeholder hostnames.** Re-apply your real hostnames
-> exactly as you did when first deploying each site (e.g. `runbook-landing-updates.md` §1c
-> for the apex, `install-actual-http-api.md` Part 4 for the API host), or keep a copy of the
-> live Caddyfile and add only the `handle /api/*` block to its apex site by hand.
+> **The Caddyfile reads its hostnames from `/opt/household-os/actual/.env`.** If that file
+> doesn't exist yet, create it before reloading Caddy (`runbook-deploy.md` §1a). Otherwise
+> Caddy falls back to the `example.com` placeholders.
 
 ### 1b. Create the env file
 
@@ -105,6 +104,10 @@ Reload `https://stimpert.haus`: the Money card shows the four figures and "Updat
 ---
 
 ## 2 — Applying updates
+
+> **With continuous deployment set up ([`runbook-deploy.md`](runbook-deploy.md)), merging to
+> `main` does this for you.** The manual steps below are the fallback when the pipeline isn't
+> available.
 
 **bash (macOS/Linux):**
 ```bash
