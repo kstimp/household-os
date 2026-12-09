@@ -9,7 +9,7 @@ remote execution. Safe to re-run: existing variables are updated in place.
     python infra/terraform/scripts/tfvars_to_hcp.py --apply --configure-workspace
 
 --configure-workspace also sets the workspace's execution mode to remote, its working
-directory to infra/terraform, run triggers to infra/terraform/** only, and auto-apply off.
+directory to infra/terraform, VCS triggers to "always trigger runs", and auto-apply off.
 The VCS connection itself is made in the HCP UI (it needs the HCP GitHub App).
 
 Values are sent as HCL exactly as written in the file. Variables declared `sensitive = true`
@@ -177,7 +177,7 @@ def main() -> None:
     ap.add_argument("--tfvars", default=str(HERE / "terraform.tfvars"))
     ap.add_argument("--apply", action="store_true", help="write to HCP (default: dry run)")
     ap.add_argument("--configure-workspace", action="store_true",
-                    help="also set remote execution, working dir, trigger paths, manual apply")
+                    help="also set remote execution, working dir, always-trigger runs, manual apply")
     args = ap.parse_args()
 
     variables_tf = read_text(HERE / "variables.tf")
@@ -215,7 +215,9 @@ def main() -> None:
 
     if args.configure_workspace:
         settings = {"execution-mode": "remote", "working-directory": "infra/terraform",
-                    "file-triggers-enabled": True, "trigger-patterns": ["infra/terraform/**/*"],
+                    # Every PR needs the required HCP check, so plan on every push, not
+                    # only infra/terraform/ changes (a no-change plan finishes on its own).
+                    "file-triggers-enabled": False,
                     "auto-apply": False, "speculative-enabled": True}
         print("  workspace settings: " + ", ".join(f"{k}={v}" for k, v in settings.items()))
         if args.apply:

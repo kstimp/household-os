@@ -34,7 +34,9 @@ python infra\terraform\scripts\tfvars_to_hcp.py --apply --configure-workspace
 `--configure-workspace` sets these on the workspace:
 - **Execution mode:** Remote
 - **Working directory:** `infra/terraform`
-- **Run triggers:** only changes under `infra/terraform/**`
+- **VCS triggers:** always trigger runs (every push, not only `infra/terraform/` changes).
+  The HCP check is required on every PR, so a path filter would leave PRs that don't touch
+  Terraform waiting on a check that never reports. A plan with no changes finishes on its own.
 - **Auto-apply:** off
 - **Speculative plans on PRs:** on
 
@@ -61,14 +63,13 @@ Workspace ▸ **Settings ▸ Version Control** ▸ **Connect to version control*
 the HCP Terraform GitHub App on `kstimp/household-os` when asked) ▸ select the repo:
 - **VCS branch:** `main`
 - **Automatic speculative plans:** on
-- Leave the working directory and trigger patterns as 1a set them.
+- Leave the working directory and VCS triggers as 1a set them.
 
 Then, in GitHub's branch protection for `main` (`runbook-deploy.md` §1c), add the HCP check
 (`Terraform Cloud/kstimpert-org/household-os`) as required. That name needs the org's
 **Settings ▸ Version Control ▸ Aggregated commit status** turned **off**. With it on, the check
 is named `Terraform Cloud/kstimpert-org/repo-id-…` and the required one never reports. The check
-shows up after the first PR
-that touches `infra/terraform/`.
+shows up after the first PR is opened.
 
 ### 1d. Retire the local tfvars
 
