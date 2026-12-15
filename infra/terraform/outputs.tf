@@ -47,37 +47,6 @@ output "mcp_origin_key_pem" {
   sensitive   = true
 }
 
-output "mcp_access_service_token_client_id" {
-  description = <<-EOT
-    Cloudflare Access service-token Client ID for the MCP host. Empty unless
-    var.enable_mcp_access_service_token is true (ADR-0003 interim layer). The MCP
-    client sends this as the CF-Access-Client-Id header.
-  EOT
-  value       = one(cloudflare_zero_trust_access_service_token.mcp[*].client_id)
-}
-
-output "mcp_access_service_token_secret" {
-  description = <<-EOT
-    Cloudflare Access service-token Client Secret for the MCP host (CF-Access-Client-Secret
-    header). Shown only on create/rotate; store it with the client. Empty unless
-    var.enable_mcp_access_service_token is true.
-  EOT
-  value       = one(cloudflare_zero_trust_access_service_token.mcp[*].client_secret)
-  sensitive   = true
-}
-
-output "mcp_access_application_aud" {
-  description = <<-EOT
-    Cloudflare Access application AUD tag for the MCP host's self-hosted app (used with
-    the optional service-token layer). NOTE: this is NOT the OIDC issuer path. The
-    ADR-0003 idea of using this self-hosted app's JWT as the OIDC token failed (no
-    OAuth token endpoint). The viable CF-issuer path (ADR-0005) is a separate CF Access
-    *SaaS* (OIDC) application, whose own client ID is the `aud` — not this value. Empty
-    unless var.enable_mcp_access_service_token is true.
-  EOT
-  value       = one(cloudflare_zero_trust_access_application.mcp[*].aud)
-}
-
 output "mcp_saas_oidc_client_id" {
   description = <<-EOT
     Client ID of the MCP SaaS-OIDC app (ADR-0005), for the AI-client connector config
