@@ -9,7 +9,7 @@ client can query budget data without embedding the Node library in-process.
 `actual-server` container and the same Hetzner VPS + Cloudflare account.
 
 **What you'll end up with:** A REST API at `https://actual-api.yourdomain.com` gated by
-a static API key, with Swagger docs at `/api-docs/`, covering accounts, transactions,
+a static API key, covering accounts, transactions,
 budget months, categories, payees, schedules, and rules — full CRUD.
 
 **Architecture:**
@@ -17,7 +17,7 @@ budget months, categories, payees, schedules, and rules — full CRUD.
 REST client / Hub backend
         │
         ▼
-Cloudflare (TLS + WAF, no Access app)
+Cloudflare (TLS + rate limit + WAF rule, no Access app)
         │
         ▼
 Caddy (origin TLS termination)
@@ -29,8 +29,15 @@ actual-http-api:5007   ──── internal Docker network ────▶  act
 
 **Security model:** There is deliberately no Cloudflare Access application on this host.
 Programmatic REST clients can't perform interactive browser SSO. The gate is the `API_KEY`
-you set in `actual-http-api.env`. Cloudflare still provides TLS and WAF in front of it —
-same pattern as the MCP server (ADR-0002).
+you set in `actual-http-api.env`. Cloudflare still provides TLS and two edge rules in
+front of it, managed in Terraform (issue #35), the same as for the MCP server (ADR-0002):
+
+- **Rate limit:** an IP that sends more than `edge_rate_limit_requests_per_10s` (default 50)
+  requests in 10 s to `/v1/*` is blocked for 10 s. The Hub calls this API over the internal
+  Docker network, so it never counts against the limit.
+- **Custom WAF rule:** the Swagger UI (`/api-docs*`) is blocked at the edge (403). It needs
+  no key and would map the whole API for anyone who finds the host. To read it, use the
+  on-server check in Part 6.
 
 ---
 
@@ -234,11 +241,28 @@ curl -sf -H "X-Api-Key: $API_KEY" \
 
 You should see a JSON array of budget month strings (e.g. `["2025-01","2025-02",...]`).
 
-**Check the Swagger docs** (in a browser, not curl — it's an HTML page):
+**Check that the Swagger docs are blocked at the edge:**
 
-Open `https://actual-api.yourdomain.com/api-docs/` in a browser. You should see the full
-interactive Swagger UI with all available endpoints. Authentication there uses the same
-`X-Api-Key` header.
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" "https://$API_HOST/api-docs/"
+# Should print: 403  (Cloudflare's custom WAF rule)
+```
+
+PowerShell:
+
+```powershell
+(Invoke-WebRequest -Uri "https://$API_HOST/api-docs/" -SkipHttpErrorCheck).StatusCode
+# Should print: 403
+```
+
+To read the API spec, fetch it on the server, through Caddy, which skips Cloudflare
+(replace the host with your `actual_api_host`):
+
+```bash
+ssh root@$IP
+curl -sk --resolve actual-api.yourdomain.com:443:127.0.0.1 \
+  https://actual-api.yourdomain.com/api-docs/swagger.json | head -c 300
+```
 
 **Test that requests without the key are rejected:**
 
@@ -300,7 +324,9 @@ exit
 | Cloudflare 526 / cert error | Origin cert not in place or wrong hostname | Confirm `certs/actual-api-origin.pem` exists on the server and the Caddyfile hostname matches `terraform output actual_api_host` |
 | Container starts but budget data is empty | First sync still running | Wait 30–60 seconds and retry — `@actual-app/api` downloads a full budget copy on first run |
 | `ECONNREFUSED http://actual-server:5006` | `actual-server` not running, or `actual-http-api` started before it | `docker compose up -d actual-server` first; `depends_on` in `docker-compose.yml` should prevent this but `restart: unless-stopped` handles race conditions |
-| Swagger UI at `/api-docs/` returns 404 | Older image version | Confirm image is `26.6.1` or later: `docker compose images actual-http-api` |
+| Swagger UI at `/api-docs/` returns 403 from the internet | Expected: Cloudflare's custom WAF rule blocks it (issue #35) | Read it on the server instead (Part 6) |
+| Swagger at `/api-docs/swagger.json` returns 404 on the server | Older image version | Confirm image is `26.6.1` or later: `docker compose images actual-http-api` |
+| `429`/Cloudflare error 1015 on API calls | Your client went over the edge rate limit (`edge_rate_limit_requests_per_10s` per 10 s) | Slow the client down, or raise the variable in HCP and apply (`runbook-terraform.md` §3) |
 | Every budget request returns `500 "Unknown error while interacting with Actual Api"` | `actual-http-api` is older than `actual-server`: its bundled `@actual-app/api` can't open a budget written by a newer Actual | Bump the image tag to match the server's version (`docker compose exec actual-server node -e "console.log(require('./package.json').version)"` or Settings → About in Actual), then `docker compose pull actual-http-api && docker compose up -d actual-http-api` |
 | Experimental endpoints return `501 Not Implemented` | `EXPERIMENTAL_OPERATIONS_ENABLED=false` (intentional) | This is expected. If you need these endpoints, set `EXPERIMENTAL_OPERATIONS_ENABLED=true` in `actual-http-api.env` and restart — understand the risk first (they use Actual internals that may change without notice) |
 | Budget data is stale after a transaction | Sync runs on each API call | If data looks stale, check `docker compose logs actual-http-api` for sync errors; the most common cause is a wrong `ACTUAL_BUDGET_SYNC_ID` |

@@ -162,6 +162,7 @@ Your public key is at `~/.ssh/id_ed25519.pub`. You'll paste its contents into
    - `Account` / `Access: Apps and Policies` / `Edit`
    - `Account` / `Access: Organizations, Identity Providers, and Groups` / `Read`
    - `Account` / `Workers R2 Storage` / `Edit`
+   - `Zone` / `Zone WAF` / `Edit` (the rate-limit and custom WAF rules for the MCP and API hosts)
 5. Under **Zone Resources**, set it to **Include → Specific zone → [your domain]**.
 6. Click **Continue to summary** → **Create Token**.
 7. **Copy the token now** — Cloudflare will only show it once.

@@ -63,8 +63,8 @@ locals {
 
 # Firewall: SSH from you only; HTTP/HTTPS only from Cloudflare's edge (ADR-0007).
 #
-# Every public hostname is orange-clouded and relies on Cloudflare (Access, WAF, the MCP
-# token gate's edge) in front of Caddy. If 80/443 were open to the world, anyone who
+# Every public hostname is orange-clouded and relies on Cloudflare (Access, the edge
+# rate-limit and WAF rules) in front of Caddy. If 80/443 were open to the world, anyone who
 # learned the origin IP could `curl --resolve` straight to Caddy and skip Access. So by
 # default (var.restrict_origin_to_cloudflare = true) 80/443 admit only Cloudflare's
 # published ranges, read live from the Cloudflare API on every plan — no hardcoded list
@@ -331,8 +331,9 @@ resource "cloudflare_zero_trust_access_policy" "landing_family" {
 #      failure the native Actual apps hit (install-actual.md §10f). The gate here
 #      is the MCP server's OWN auth: a static Bearer token (MCP_SSE_AUTHORIZATION)
 #      for v1, upgradeable to OIDC/JWT. See the eval doc for the threat model.
-#   2. Still Cloudflare-proxied (orange cloud) so the origin IP stays hidden and
-#      we get TLS + WAF + rate-limiting in front of the token gate.
+#   2. Still Cloudflare-proxied (orange cloud) so the origin IP stays hidden, and
+#      TLS plus the edge rules below (rate limit + custom WAF rule, issue #35)
+#      sit in front of the token gate.
 # ---------------------------------------------------------------------------
 
 resource "cloudflare_record" "mcp" {
@@ -340,7 +341,7 @@ resource "cloudflare_record" "mcp" {
   name    = var.mcp_subdomain
   type    = "A"
   content = hcloud_server.hub.ipv4_address
-  proxied = true # orange cloud: TLS + WAF in front; NO Access app on this host (see above).
+  proxied = true # orange cloud: TLS + edge rules in front; NO Access app on this host (see above).
   ttl     = 1
 }
 
@@ -453,7 +454,7 @@ resource "cloudflare_zero_trust_access_policy" "mcp_saas_family" {
 # ---------------------------------------------------------------------------
 # Edge: Actual HTTP REST API sidecar (jhonderson/actual-http-api).
 #
-# Same pattern as the MCP host above — Cloudflare-proxied for TLS + WAF, but
+# Same pattern as the MCP host above — Cloudflare-proxied for TLS + edge rules, but
 # deliberately NO Cloudflare Access application. The gate is the API_KEY in
 # actual-http-api.env. See docs/install-actual-http-api.md for the threat model.
 # ---------------------------------------------------------------------------
@@ -485,6 +486,73 @@ resource "cloudflare_origin_ca_certificate" "actual_api" {
   hostnames          = [local.actual_api_host]
   request_type       = "origin-rsa"
   requested_validity = 5475 # 15 years
+}
+
+# ---------------------------------------------------------------------------
+# Edge: rate limiting + WAF custom rules for the token-gated hosts (issue #35).
+#
+# mcp-budget.* and actual-api.* have no Access app; their only gate is an app-level
+# token. Neither app throttles inbound requests itself (actual-mcp-server's SECURITY.md
+# says to rate-limit at the proxy), so the edge does it here. The Hub reaches
+# actual-http-api over the internal Docker network and never passes through this.
+#
+# Both rulesets are written to fit the Cloudflare FREE plan:
+#   • Rate limiting: 1 rule, 10 s period, 10 s mitigation timeout, counted per IP. The
+#     rule expression may only use the URI PATH (http.host is not allowed on Free), so
+#     it matches the two apps' API paths, zone-wide: /http* (the MCP endpoint,
+#     MCP_HTTP_PATH) and /v1/* (actual-http-api). No other host serves those paths.
+#     `wildcard` is case-insensitive, which matters because Express routes are too.
+#   • Custom rules (5 on Free; this uses 1): block the unauthenticated recon endpoints.
+#     On actual-api.*: the Swagger UI (/api-docs*). On mcp-budget.*: /health, /metrics
+#     and /mcp-info, which actual-mcp-server serves without a token. The container
+#     healthcheck calls /health on localhost, so it is unaffected. OAuth discovery
+#     (/.well-known/*) stays open: MCP clients need it before they hold a token.
+#
+# The API token needs Zone → Zone WAF → Edit (install-actual.md §4b). Only one
+# entrypoint ruleset per phase can exist in a zone: if rules were added by hand in the
+# dashboard, delete them first, or the create fails (docs/runbook-terraform.md).
+# ---------------------------------------------------------------------------
+
+resource "cloudflare_ruleset" "token_hosts_ratelimit" {
+  zone_id     = var.cloudflare_zone_id
+  name        = "Household OS: rate limit token-gated APIs"
+  description = "Rate limit for the MCP and actual-http-api endpoints (issue #35)"
+  kind        = "zone"
+  phase       = "http_ratelimit"
+
+  rules {
+    ref         = "token_hosts_ratelimit"
+    description = "Block an IP above ${var.edge_rate_limit_requests_per_10s} requests / 10 s to /http* or /v1/*"
+    expression  = "(http.request.uri.path wildcard \"/http*\") or (http.request.uri.path wildcard \"/v1/*\")"
+    action      = "block"
+    enabled     = true
+
+    ratelimit {
+      characteristics     = ["cf.colo.id", "ip.src"]
+      period              = 10 # Free plan: 10 s only
+      requests_per_period = var.edge_rate_limit_requests_per_10s
+      mitigation_timeout  = 10 # Free plan: 10 s only
+    }
+  }
+}
+
+resource "cloudflare_ruleset" "token_hosts_waf" {
+  zone_id     = var.cloudflare_zone_id
+  name        = "Household OS: custom WAF rules"
+  description = "Block unauthenticated recon endpoints on the token-gated hosts (issue #35)"
+  kind        = "zone"
+  phase       = "http_request_firewall_custom"
+
+  rules {
+    ref         = "block_unauthenticated_recon"
+    description = "Block Swagger on actual-api and /health, /metrics, /mcp-info on mcp-budget"
+    expression = join(" or ", [
+      "(http.host wildcard \"${local.actual_api_host}\" and http.request.uri.path wildcard \"/api-docs*\")",
+      "(http.host wildcard \"${local.mcp_host}\" and (http.request.uri.path wildcard \"/health*\" or http.request.uri.path wildcard \"/metrics*\" or http.request.uri.path wildcard \"/mcp-info*\"))",
+    ])
+    action  = "block"
+    enabled = true
+  }
 }
 
 # ---------------------------------------------------------------------------
