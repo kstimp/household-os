@@ -10,7 +10,8 @@ variable "cloudflare_api_token" {
   description = <<-EOT
     Cloudflare API token scoped to: Zone:DNS:Edit, Account:Access (Apps & Policies):Edit,
     Account:Access (Orgs, Identity Providers & Groups):Read (to look up the Google IdP),
-    Account:Workers R2 Storage:Edit, Zone:SSL and Certificates:Edit (for the Origin cert).
+    Account:Workers R2 Storage:Edit, Zone:SSL and Certificates:Edit (for the Origin cert),
+    Zone:Zone WAF:Edit (for the edge rate-limit and custom WAF rulesets, issue #35).
   EOT
   type        = string
   sensitive   = true
@@ -62,6 +63,23 @@ variable "actual_api_subdomain" {
   EOT
   type        = string
   default     = "actual-api"
+}
+
+variable "edge_rate_limit_requests_per_10s" {
+  description = <<-EOT
+    Requests per 10 s one IP may send (per Cloudflare data center) to the MCP endpoint
+    (the /http path) and actual-http-api (paths under /v1) before Cloudflare blocks it
+    for 10 s. Claude.ai connector traffic for the whole family can arrive from the same
+    few Anthropic egress IPs, so keep this well above a busy tool-calling session. See
+    issue #35. (Don't write slash-star here: tfvars_to_hcp.py reads it as a comment.)
+  EOT
+  type        = number
+  default     = 50
+
+  validation {
+    condition     = var.edge_rate_limit_requests_per_10s >= 10
+    error_message = "Set at least 10, or MCP sessions will be blocked mid-conversation."
+  }
 }
 
 # ---- Access control -------------------------------------------------------

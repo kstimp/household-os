@@ -73,9 +73,21 @@ The budget host is gated by Cloudflare Access (Google SSO). **This host is not**
 an interactive Access app blocks non-browser MCP clients (install §10f). The gate
 here is the MCP server's own auth. Defense in depth, outermost to innermost:
 
-1. **Cloudflare proxy (orange cloud).** Hides the origin IP, terminates public
-   TLS, and provides WAF + rate-limiting in front of the token. (Terraform sets
-   `proxied = true` and creates an Origin cert.)
+1. **Cloudflare proxy (orange cloud).** Hides the origin IP and terminates public
+   TLS. (Terraform sets `proxied = true` and creates an Origin cert.) Two edge rules
+   in Terraform sit in front of the token (issue #35), because actual-mcp-server
+   has no inbound rate limiting of its own:
+   - **Rate limit:** an IP that sends more than `edge_rate_limit_requests_per_10s`
+     (default 50) requests in 10 s to `/http*` is blocked for 10 s. The Free plan
+     only allows a path match, so the same rule also covers actual-http-api's `/v1/*`.
+   - **Custom WAF rule:** `/health`, `/metrics` and `/mcp-info` on this host are
+     blocked at the edge (403). The server serves them without a token, and they
+     reveal the tool list and session counts. The container's own healthcheck calls
+     `/health` on localhost, so it is not affected. `/.well-known/*` (OAuth discovery)
+     stays open.
+
+   No managed WAF ruleset is configured; on the Free plan the zone gets only
+   Cloudflare's default free managed rules, which Terraform doesn't track.
 2. **The MCP server's own auth gate — per-user OIDC/JWT** (ADR-0005).
    `AUTH_PROVIDER=oidc`, JWKS-validated (signature + issuer + audience), per-email
    `AUTH_BUDGET_ACL`. The issuer is **CF Access SaaS-OIDC** (allowlist stays in the CF
