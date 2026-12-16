@@ -38,6 +38,13 @@ front of it, managed in Terraform (issue #35), the same as for the MCP server (A
 - **Custom WAF rule:** the Swagger UI (`/api-docs*`) is blocked at the edge (403). It needs
   no key and would map the whole API for anyone who finds the host. To read it, use the
   on-server check in Part 6.
+  The same rule blocks `GET /v1/budgets` (exact path) and `/v1/actualhttpapiversion`
+  (issue #48). `actual-http-api` serves both **without checking the key**, an upstream bug:
+  the first lists every budget's name and Sync ID, the second the sidecar version. Every
+  `/v1/budgets/<sync-id>/…` route still enforces the key and stays reachable. External
+  clients lose only the budget list; they already have the Sync ID they're configured with.
+  Once an upstream release fixes the bug and we've upgraded to it, decide in issue #48
+  whether to keep this block as defense in depth.
 
 ---
 
@@ -264,12 +271,39 @@ curl -sk --resolve actual-api.yourdomain.com:443:127.0.0.1 \
   https://actual-api.yourdomain.com/api-docs/swagger.json | head -c 300
 ```
 
+**Check that the keyless routes are blocked at the edge (issue #48):**
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" "https://$API_HOST/v1/budgets"
+curl -s -o /dev/null -w "%{http_code}\n" "https://$API_HOST/v1/actualhttpapiversion"
+# Each should print: 403  (Cloudflare's custom WAF rule)
+```
+
+PowerShell:
+
+```powershell
+(Invoke-WebRequest -Uri "https://$API_HOST/v1/budgets" -SkipHttpErrorCheck).StatusCode
+(Invoke-WebRequest -Uri "https://$API_HOST/v1/actualhttpapiversion" -SkipHttpErrorCheck).StatusCode
+# Each should print: 403
+```
+
 **Test that requests without the key are rejected:**
 
 ```bash
-curl -sv "https://$API_HOST/v1/budgets/$SYNC_ID/months" 2>&1 | grep "< HTTP"
-# Should print: < HTTP/2 401
+curl -s "https://$API_HOST/v1/budgets/$SYNC_ID/months"
+# Should print: {"error":"Forbidden"}  (HTTP 403 from actual-http-api itself)
 ```
+
+PowerShell:
+
+```powershell
+$r = Invoke-WebRequest -Uri "https://$API_HOST/v1/budgets/$SYNC_ID/months" -SkipHttpErrorCheck
+$r.StatusCode; $r.Content
+# Should print: 403 and {"error":"Forbidden"}
+```
+
+The body tells the two 403s apart: the sidecar returns `{"error":"Forbidden"}`, while
+Cloudflare's WAF block returns an HTML error page.
 
 ---
 
@@ -319,12 +353,13 @@ exit
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| `401 Unauthorized` on all requests | Missing or wrong API key | Check `X-Api-Key` header matches `API_KEY` in `actual-http-api.env`; restart the container after changing the env file |
+| `403 {"error":"Forbidden"}` on all requests | Missing or wrong API key | Check `X-Api-Key` header matches `API_KEY` in `actual-http-api.env`; restart the container after changing the env file |
 | `502 Bad Gateway` from Caddy | `actual-http-api` container not running or still starting | `docker compose logs actual-http-api`; check it connected to `actual-server:5006` |
 | Cloudflare 526 / cert error | Origin cert not in place or wrong hostname | Confirm `certs/actual-api-origin.pem` exists on the server and the Caddyfile hostname matches `terraform output actual_api_host` |
 | Container starts but budget data is empty | First sync still running | Wait 30–60 seconds and retry — `@actual-app/api` downloads a full budget copy on first run |
 | `ECONNREFUSED http://actual-server:5006` | `actual-server` not running, or `actual-http-api` started before it | `docker compose up -d actual-server` first; `depends_on` in `docker-compose.yml` should prevent this but `restart: unless-stopped` handles race conditions |
 | Swagger UI at `/api-docs/` returns 403 from the internet | Expected: Cloudflare's custom WAF rule blocks it (issue #35) | Read it on the server instead (Part 6) |
+| `GET /v1/budgets` or `/v1/actualhttpapiversion` returns 403 (HTML page) even with the key | Expected: the WAF rule blocks them because the sidecar doesn't check the key there (issue #48) | Configure clients with the Sync ID directly; on the server, query through Caddy as in Part 6 |
 | Swagger at `/api-docs/swagger.json` returns 404 on the server | Older image version | Confirm image is `26.6.1` or later: `docker compose images actual-http-api` |
 | `429`/Cloudflare error 1015 on API calls | Your client went over the edge rate limit (`edge_rate_limit_requests_per_10s` per 10 s) | Slow the client down, or raise the variable in HCP and apply (`runbook-terraform.md` §3) |
 | Every budget request returns `500 "Unknown error while interacting with Actual Api"` | `actual-http-api` is older than `actual-server`: its bundled `@actual-app/api` can't open a budget written by a newer Actual | Bump the image tag to match the server's version (`docker compose exec actual-server node -e "console.log(require('./package.json').version)"` or Settings → About in Actual), then `docker compose pull actual-http-api && docker compose up -d actual-http-api` |

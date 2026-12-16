@@ -503,7 +503,11 @@ resource "cloudflare_origin_ca_certificate" "actual_api" {
 #     MCP_HTTP_PATH) and /v1/* (actual-http-api). No other host serves those paths.
 #     `wildcard` is case-insensitive, which matters because Express routes are too.
 #   • Custom rules (5 on Free; this uses 1): block the unauthenticated recon endpoints.
-#     On actual-api.*: the Swagger UI (/api-docs*). On mcp-budget.*: /health, /metrics
+#     On actual-api.*: the Swagger UI (/api-docs*), plus /v1/budgets (the budget list
+#     with every Sync ID) and /v1/actualhttpapiversion, which actual-http-api serves
+#     without checking the key (issue #48, upstream bug). /v1/budgets is matched
+#     exactly, with and without a trailing slash, so /v1/budgets/<id>/... and
+#     /v1/budgets/import stay reachable. On mcp-budget.*: /health, /metrics
 #     and /mcp-info, which actual-mcp-server serves without a token. The container
 #     healthcheck calls /health on localhost, so it is unaffected. OAuth discovery
 #     (/.well-known/*) stays open: MCP clients need it before they hold a token.
@@ -539,15 +543,15 @@ resource "cloudflare_ruleset" "token_hosts_ratelimit" {
 resource "cloudflare_ruleset" "token_hosts_waf" {
   zone_id     = var.cloudflare_zone_id
   name        = "Household OS: custom WAF rules"
-  description = "Block unauthenticated recon endpoints on the token-gated hosts (issue #35)"
+  description = "Block unauthenticated recon endpoints on the token-gated hosts (issues #35, #48)"
   kind        = "zone"
   phase       = "http_request_firewall_custom"
 
   rules {
     ref         = "block_unauthenticated_recon"
-    description = "Block Swagger on actual-api and /health, /metrics, /mcp-info on mcp-budget"
+    description = "Block Swagger and keyless /v1 routes on actual-api; /health, /metrics, /mcp-info on mcp-budget"
     expression = join(" or ", [
-      "(http.host wildcard \"${local.actual_api_host}\" and http.request.uri.path wildcard \"/api-docs*\")",
+      "(http.host wildcard \"${local.actual_api_host}\" and (http.request.uri.path wildcard \"/api-docs*\" or http.request.uri.path wildcard \"/v1/budgets\" or http.request.uri.path wildcard \"/v1/budgets/\" or http.request.uri.path wildcard \"/v1/actualhttpapiversion*\"))",
       "(http.host wildcard \"${local.mcp_host}\" and (http.request.uri.path wildcard \"/health*\" or http.request.uri.path wildcard \"/metrics*\" or http.request.uri.path wildcard \"/mcp-info*\"))",
     ])
     action  = "block"
