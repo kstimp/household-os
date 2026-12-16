@@ -68,9 +68,10 @@ variable "actual_api_subdomain" {
 variable "edge_rate_limit_requests_per_10s" {
   description = <<-EOT
     Requests per 10 s one IP may send (per Cloudflare data center) to the MCP endpoint
-    (/http*) and actual-http-api (/v1/*) before Cloudflare blocks it for 10 s. Claude.ai
-    connector traffic for the whole family can arrive from the same few Anthropic egress
-    IPs, so keep this well above a busy tool-calling session. See issue #35.
+    (the /http path) and actual-http-api (paths under /v1) before Cloudflare blocks it
+    for 10 s. Claude.ai connector traffic for the whole family can arrive from the same
+    few Anthropic egress IPs, so keep this well above a busy tool-calling session. See
+    issue #35. (Don't write slash-star here: tfvars_to_hcp.py reads it as a comment.)
   EOT
   type        = number
   default     = 50
