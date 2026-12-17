@@ -184,7 +184,7 @@ Keep these facts in mind when updating Actual:
 ### 4a — The `actual-http-api` sidecar has the same caveat (and the Hub depends on it)
 
 `actual-http-api` (`jhonderson/actual-http-api`, [`install-actual-http-api.md`](install-actual-http-api.md))
-also bundles `@actual-app/api`, and its tags track Actual's (`26.10.0` ↔ Actual `v26.10.0`).
+also bundles `@actual-app/api`, and its tags track Actual's (`26.12.0` ↔ Actual `v26.12.0`; patch releases such as `26.12.1` are wrapper-only fixes).
 It is pinned, so it does **not** move when Actual does. If it falls behind, every budget
 request fails with `500 "Unknown error while interacting with Actual Api"` — which shows up
 as a stale/unavailable Money card on the hub, since the Hub reads Actual through it

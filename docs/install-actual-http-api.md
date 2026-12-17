@@ -198,7 +198,7 @@ updated Caddyfile:
 ssh root@$IP
 cd /opt/household-os/actual
 
-# Pull the pinned image (26.10.0 — matches the version in docker-compose.yml)
+# Pull the pinned image (26.12.1 — matches the version in docker-compose.yml)
 docker compose pull actual-http-api
 
 # Restart everything: Caddy picks up the new Caddyfile block,
@@ -309,7 +309,7 @@ Cloudflare's WAF block returns an HTML error page.
 
 ## Version pinning and upgrades
 
-The `docker-compose.yml` pins `actual-http-api` to a specific version tag (`26.10.0`).
+The `docker-compose.yml` pins `actual-http-api` to a specific version tag (`26.12.1`). Don't go below 26.12.1: earlier versions served `GET /v1/budgets` and `GET /v1/actualhttpapiversion` without the API key.
 The version number tracks Actual Budget's release — keep it in sync with `actual-server`:
 
 ```bash
@@ -317,7 +317,7 @@ The version number tracks Actual Budget's release — keep it in sync with `actu
 ssh root@$IP "docker inspect actualbudget/actual-server:latest | grep -i 'org.opencontainers.image.version'"
 
 # To upgrade actual-http-api, update the tag in docker-compose.yml and redeploy:
-# 1. Edit infra/actual/docker-compose.yml: change 26.10.0 to the new version
+# 1. Edit infra/actual/docker-compose.yml: change the tag to the new version
 # 2. scp the updated file to the server
 # 3. docker compose pull actual-http-api && docker compose up -d actual-http-api
 ```
