@@ -169,3 +169,39 @@ This script will:
 To roll back a bad code release:
 1. Revert your git commit locally.
 2. Follow **§2 — Applying updates** using the reverted codebase.
+
+---
+
+## 4 — Node version and dependencies
+
+The app runs on the **Node.js LTS** line set in `infra/college/Dockerfile` (both `FROM` lines),
+and CI installs the same major (`node-version` in `.github/workflows/ci.yml`). Keep the two
+in step. Currently Node 24, supported until April 2028. Move to the next LTS before then:
+<https://nodejs.org/en/about/previous-releases>.
+
+Dependencies are pinned by `infra/college/package-lock.json`. When GitHub shows Dependabot
+alerts for `infra/college`, or when bumping Node:
+
+**bash (macOS/Linux):**
+```bash
+cd infra/college
+npm audit            # what's affected
+npm update           # newest versions within the ranges in package.json
+npm audit            # should now say: found 0 vulnerabilities
+npm start            # then exercise the calculator at http://localhost:3000 (DB_PATH=./data.db)
+```
+
+**PowerShell 7 (Windows):**
+```powershell
+cd infra\college
+npm audit
+npm update
+npm audit
+$env:DB_PATH = ".\data.db"; npm start
+```
+
+If `npm audit` still lists something, the fix needs a new major version: raise that range in
+`package.json` with `npm install <pkg>@^<major>` and retest. `better-sqlite3` is a native
+module: a major bump can drop Node versions (13.x needs Node 22+), so check its `engines`
+with `npm view better-sqlite3 engines` before changing Node. Open a PR. Merging it deploys the
+rebuilt container (`runbook-deploy.md`).
