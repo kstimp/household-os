@@ -53,7 +53,7 @@ jobs:
         run: |
           docker run --rm \
             -e BUDGET_HOST=money.ci.test -e MCP_HOST=mcp.ci.test -e COLLEGE_HOST=college.ci.test \
-            -e ACTUAL_API_HOST=api.ci.test -e LANDING_HOST=ci.test \
+            -e LANDING_HOST=ci.test \
             -v "$PWD/infra/actual/Caddyfile:/etc/caddy/Caddyfile:ro" \
             caddy:2 caddy adapt --config /etc/caddy/Caddyfile >/dev/null
       - name: shellcheck

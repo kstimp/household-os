@@ -5,12 +5,11 @@ cloudflare_api_token = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 cloudflare_account_id = "0123456789abcdef0123456789abcdef"
 cloudflare_zone_id    = "0123456789abcdef0123456789abcdef"
 
-domain               = "example.com"
-budget_subdomain     = "budget"
-mcp_subdomain        = "mcp-budget"   # AI-facing MCP server host (ADR-0002); NOT behind Access
-actual_api_subdomain = "actual-api"   # Actual HTTP REST API sidecar; NOT behind Access
+domain           = "example.com"
+budget_subdomain = "budget"
+mcp_subdomain    = "mcp-budget"   # AI-facing MCP server host (ADR-0002); NOT behind Access
 
-# Optional: edge rate limit for the MCP + actual-http-api paths, per IP per 10 s (issue #35).
+# Optional: edge rate limit for the MCP path, per IP per 10 s (issue #35).
 # edge_rate_limit_requests_per_10s = 50
 
 family_emails = [

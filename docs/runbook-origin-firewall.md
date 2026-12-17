@@ -89,10 +89,10 @@ ssh root@$IP 'echo ok'          # or: ssh root@household-os  (tailnet-only boxes
 ```
 
 Then load each site once in a browser (`money.*`, `college.*`, the apex, and the MCP connector in
-Claude). Every one should behave exactly as before. Spot-check the hosts without an Access app
-too. They have no Access redirect, so check with each one's own token:
-`mcp-budget.*` per [mcp-budget-server.md](mcp-budget-server.md), and `actual-api.*` per
-[install-actual-http-api.md](install-actual-http-api.md).
+Claude). Every one should behave exactly as before. Spot-check the host without an Access app
+too. It has no Access redirect, so check it with its own token:
+`mcp-budget.*` per [mcp-budget-server.md](mcp-budget-server.md). (actual-http-api has no public
+host; it is tailnet-only, ADR-0012.)
 
 ---
 

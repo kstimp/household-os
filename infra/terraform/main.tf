@@ -1,9 +1,8 @@
 locals {
-  budget_host     = "${var.budget_subdomain}.${var.domain}"
-  mcp_host        = "${var.mcp_subdomain}.${var.domain}"
-  college_host    = "college.${var.domain}"
-  actual_api_host = "${var.actual_api_subdomain}.${var.domain}"
-  landing_host    = var.domain # apex — the hub landing page lives at the zone root
+  budget_host  = "${var.budget_subdomain}.${var.domain}"
+  mcp_host     = "${var.mcp_subdomain}.${var.domain}"
+  college_host = "college.${var.domain}"
+  landing_host = var.domain # apex — the hub landing page lives at the zone root
 }
 
 # ---------------------------------------------------------------------------
@@ -452,63 +451,21 @@ resource "cloudflare_zero_trust_access_policy" "mcp_saas_family" {
 }
 
 # ---------------------------------------------------------------------------
-# Edge: Actual HTTP REST API sidecar (jhonderson/actual-http-api).
+# Edge: rate limiting + WAF custom rules for the token-gated MCP host (issue #35).
 #
-# Same pattern as the MCP host above — Cloudflare-proxied for TLS + edge rules, but
-# deliberately NO Cloudflare Access application. The gate is the API_KEY in
-# actual-http-api.env. See docs/install-actual-http-api.md for the threat model.
-# ---------------------------------------------------------------------------
-
-resource "cloudflare_record" "actual_api" {
-  zone_id = var.cloudflare_zone_id
-  name    = var.actual_api_subdomain
-  type    = "A"
-  content = hcloud_server.hub.ipv4_address
-  proxied = true
-  ttl     = 1
-}
-
-resource "tls_private_key" "actual_api_origin" {
-  algorithm = "RSA"
-  rsa_bits  = 2048
-}
-
-resource "tls_cert_request" "actual_api_origin" {
-  private_key_pem = tls_private_key.actual_api_origin.private_key_pem
-  subject {
-    common_name = local.actual_api_host
-  }
-  dns_names = [local.actual_api_host]
-}
-
-resource "cloudflare_origin_ca_certificate" "actual_api" {
-  csr                = tls_cert_request.actual_api_origin.cert_request_pem
-  hostnames          = [local.actual_api_host]
-  request_type       = "origin-rsa"
-  requested_validity = 5475 # 15 years
-}
-
-# ---------------------------------------------------------------------------
-# Edge: rate limiting + WAF custom rules for the token-gated hosts (issue #35).
-#
-# mcp-budget.* and actual-api.* have no Access app; their only gate is an app-level
-# token. Neither app throttles inbound requests itself (actual-mcp-server's SECURITY.md
-# says to rate-limit at the proxy), so the edge does it here. The Hub reaches
-# actual-http-api over the internal Docker network and never passes through this.
+# mcp-budget.* has no Access app; its only gate is an app-level token. actual-mcp-server
+# doesn't throttle inbound requests itself (its SECURITY.md says to rate-limit at the
+# proxy), so the edge does it here. (actual-http-api used to be public too; it is now
+# tailnet-only, ADR-0012, so nothing here covers it.)
 #
 # Both rulesets are written to fit the Cloudflare FREE plan:
 #   • Rate limiting: 1 rule, 10 s period, 10 s mitigation timeout, counted per IP. The
 #     rule expression may only use the URI PATH (http.host is not allowed on Free), so
-#     it matches the two apps' API paths, zone-wide: /http* (the MCP endpoint,
-#     MCP_HTTP_PATH) and /v1/* (actual-http-api). No other host serves those paths.
-#     `wildcard` is case-insensitive, which matters because Express routes are too.
-#   • Custom rules (5 on Free; this uses 1): block the unauthenticated recon endpoints.
-#     On actual-api.*: the Swagger UI (/api-docs*), plus /v1/budgets (the budget list
-#     with every Sync ID) and /v1/actualhttpapiversion, which actual-http-api serves
-#     without checking the key (issue #48, upstream bug). /v1/budgets is matched
-#     exactly, with and without a trailing slash, so /v1/budgets/<id>/... and
-#     /v1/budgets/import stay reachable. On mcp-budget.*: /health, /metrics
-#     and /mcp-info, which actual-mcp-server serves without a token. The container
+#     it matches the MCP endpoint path (/http*, MCP_HTTP_PATH) zone-wide. No other host
+#     serves that path. `wildcard` is case-insensitive, which matters because Express
+#     routes are too.
+#   • Custom rules (5 on Free; this uses 1): block /health, /metrics and /mcp-info on
+#     mcp-budget.*, which actual-mcp-server serves without a token. The container
 #     healthcheck calls /health on localhost, so it is unaffected. OAuth discovery
 #     (/.well-known/*) stays open: MCP clients need it before they hold a token.
 #
@@ -520,14 +477,14 @@ resource "cloudflare_origin_ca_certificate" "actual_api" {
 resource "cloudflare_ruleset" "token_hosts_ratelimit" {
   zone_id     = var.cloudflare_zone_id
   name        = "Household OS: rate limit token-gated APIs"
-  description = "Rate limit for the MCP and actual-http-api endpoints (issue #35)"
+  description = "Rate limit for the MCP endpoint (issue #35)"
   kind        = "zone"
   phase       = "http_ratelimit"
 
   rules {
     ref         = "token_hosts_ratelimit"
-    description = "Block an IP above ${var.edge_rate_limit_requests_per_10s} requests / 10 s to /http* or /v1/*"
-    expression  = "(http.request.uri.path wildcard \"/http*\") or (http.request.uri.path wildcard \"/v1/*\")"
+    description = "Block an IP above ${var.edge_rate_limit_requests_per_10s} requests / 10 s to /http*"
+    expression  = "(http.request.uri.path wildcard \"/http*\")"
     action      = "block"
     enabled     = true
 
@@ -543,19 +500,16 @@ resource "cloudflare_ruleset" "token_hosts_ratelimit" {
 resource "cloudflare_ruleset" "token_hosts_waf" {
   zone_id     = var.cloudflare_zone_id
   name        = "Household OS: custom WAF rules"
-  description = "Block unauthenticated recon endpoints on the token-gated hosts (issues #35, #48)"
+  description = "Block unauthenticated recon endpoints on the token-gated MCP host (issue #35)"
   kind        = "zone"
   phase       = "http_request_firewall_custom"
 
   rules {
     ref         = "block_unauthenticated_recon"
-    description = "Block Swagger and keyless /v1 routes on actual-api; /health, /metrics, /mcp-info on mcp-budget"
-    expression = join(" or ", [
-      "(http.host wildcard \"${local.actual_api_host}\" and (http.request.uri.path wildcard \"/api-docs*\" or http.request.uri.path wildcard \"/v1/budgets\" or http.request.uri.path wildcard \"/v1/budgets/\" or http.request.uri.path wildcard \"/v1/actualhttpapiversion*\"))",
-      "(http.host wildcard \"${local.mcp_host}\" and (http.request.uri.path wildcard \"/health*\" or http.request.uri.path wildcard \"/metrics*\" or http.request.uri.path wildcard \"/mcp-info*\"))",
-    ])
-    action  = "block"
-    enabled = true
+    description = "Block /health, /metrics, /mcp-info on mcp-budget"
+    expression  = "(http.host wildcard \"${local.mcp_host}\" and (http.request.uri.path wildcard \"/health*\" or http.request.uri.path wildcard \"/metrics*\" or http.request.uri.path wildcard \"/mcp-info*\"))"
+    action      = "block"
+    enabled     = true
   }
 }
 
@@ -565,8 +519,8 @@ resource "cloudflare_ruleset" "token_hosts_waf" {
 # Every Caddy site block serves a Cloudflare Origin cert on the assumption that the
 # zone's encryption mode is Full (strict). If it drifted to Flexible, Cloudflare would
 # talk to the origin over plain HTTP on port 80 (still open to Cloudflare ranges,
-# ADR-0007), carrying Access-gated finance data and the mcp-budget / actual-api bearer
-# tokens unencrypted, with no visible error. Owning the settings here makes any
+# ADR-0007), carrying Access-gated finance data and the mcp-budget bearer token
+# unencrypted, with no visible error. Owning the settings here makes any
 # dashboard change show up as drift in `terraform plan`.
 #
 # HSTS is zone-wide, so it covers every proxied hostname (all are HTTPS-only already).

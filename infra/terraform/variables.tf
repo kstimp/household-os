@@ -55,24 +55,12 @@ variable "mcp_subdomain" {
   default     = "mcp-budget"
 }
 
-variable "actual_api_subdomain" {
-  description = <<-EOT
-    Subdomain the Actual HTTP REST API sidecar is served at. Final host =
-    <actual_api_subdomain>.<domain>. Like the MCP host, this is NOT behind Cloudflare
-    Access — programmatic API clients can't do browser SSO. The gate is the API_KEY
-    in actual-http-api.env. See docs/install-actual-http-api.md.
-  EOT
-  type        = string
-  default     = "actual-api"
-}
-
 variable "edge_rate_limit_requests_per_10s" {
   description = <<-EOT
     Requests per 10 s one IP may send (per Cloudflare data center) to the MCP endpoint
-    (the /http path) and actual-http-api (paths under /v1) before Cloudflare blocks it
-    for 10 s. Claude.ai connector traffic for the whole family can arrive from the same
-    few Anthropic egress IPs, so keep this well above a busy tool-calling session. See
-    issue #35. (Don't write slash-star here: tfvars_to_hcp.py reads it as a comment.)
+    (the /http path) before Cloudflare blocks it for 10 s. Claude.ai connector traffic for
+    the whole family can arrive from the same few Anthropic egress IPs, so keep this well
+    above a busy tool-calling session. See issue #35. (Don't write slash-star here: tfvars_to_hcp.py reads it as a comment.)
   EOT
   type        = number
   default     = 50

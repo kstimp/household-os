@@ -33,15 +33,9 @@
 	reverse_proxy college-app:3000
 }
 
-# Actual HTTP REST API (jhonderson/actual-http-api). Host: ACTUAL_API_HOST.
-# Like the MCP host, deliberately NO Cloudflare Access app here — programmatic
-# REST clients can't do browser SSO. The gate is API_KEY in actual-http-api.env.
-# See docs/install-actual-http-api.md.
-{$ACTUAL_API_HOST} {
-	tls /certs/actual-api-origin.pem /certs/actual-api-origin.key
-
-	reverse_proxy actual-http-api:5007
-}
+# The Actual HTTP REST API (actual-http-api) has no site block on purpose: it is not on
+# the public internet. The Hub reaches it over the compose network; you reach it over
+# the tailnet with `tailscale serve` (ADR-0012, docs/install-actual-http-api.md).
 
 # Household OS hub landing page — the apex (host: LANDING_HOST). Static files served
 # straight from disk (mounted read-only into this Caddy container from

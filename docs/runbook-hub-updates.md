@@ -173,8 +173,8 @@ cd infra/hub
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
 pytest
-# Run against a real/forwarded actual-http-api:
-ACTUAL_API_URL=http://localhost:5007/v1 ACTUAL_API_KEY=... ACTUAL_BUDGET_SYNC_ID=... \
+# Run against the real actual-http-api over the tailnet (install-actual-http-api.md Part 4):
+ACTUAL_API_URL=https://household-os.<tailnet>.ts.net:8443/v1 ACTUAL_API_KEY=... ACTUAL_BUDGET_SYNC_ID=... \
   uvicorn hub.main:create_app --factory --reload
 ```
 
@@ -184,7 +184,8 @@ cd infra\hub
 python -m venv .venv; .\.venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
 pytest
-$env:ACTUAL_API_URL="http://localhost:5007/v1"; $env:ACTUAL_API_KEY="..."; $env:ACTUAL_BUDGET_SYNC_ID="..."
+# Real actual-http-api over the tailnet (install-actual-http-api.md Part 4):
+$env:ACTUAL_API_URL="https://household-os.<tailnet>.ts.net:8443/v1"; $env:ACTUAL_API_KEY="..."; $env:ACTUAL_BUDGET_SYNC_ID="..."
 uvicorn hub.main:create_app --factory --reload
 ```
 
