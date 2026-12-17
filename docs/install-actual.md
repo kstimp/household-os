@@ -92,14 +92,25 @@ This lets Cloudflare Access use Google accounts to authenticate users.
    - Paste them back into Cloudflare's "Add Google" form → **Save**.
 5. Confirm Google now shows up under Login methods with a green checkmark.
 
-### 2b. Set SSL/TLS encryption mode to Full (strict)
+### 2b. SSL/TLS encryption mode: Full (strict), set by Terraform
 
-This makes Cloudflare verify the certificate on your server (the Origin certificate Terraform
-creates). Without this, TLS is effectively not end-to-end.
+Full (strict) makes Cloudflare verify the certificate on your server (the Origin certificate
+Terraform creates). Without it, TLS is not end-to-end: in **Flexible** mode Cloudflare talks
+to your server over plain HTTP, with no visible error.
+
+You don't need to change anything here. Terraform owns this setting
+(`cloudflare_zone_settings_override.tls` in `infra/terraform/main.tf`), together with
+**Always Use HTTPS**, minimum TLS **1.2**, **TLS 1.3**, and **HSTS** (1-day max-age to start,
+subdomains included, no preload). It applies them in Part 6, and any later change made in the
+dashboard shows up as drift in the next `terraform plan`.
+
+After Part 6, check it once:
 
 1. In Cloudflare, click your domain in the top left to go to the zone dashboard.
-2. Go to **SSL/TLS** → **Overview**.
-3. Change the encryption mode to **Full (strict)**.
+2. Go to **SSL/TLS** → **Overview** and confirm the mode is **Full (strict)**.
+
+If you change these settings in the dashboard, the next apply puts them back. Change them in
+`main.tf` instead.
 
 ---
 
@@ -163,6 +174,7 @@ Your public key is at `~/.ssh/id_ed25519.pub`. You'll paste its contents into
    - `Account` / `Access: Organizations, Identity Providers, and Groups` / `Read`
    - `Account` / `Workers R2 Storage` / `Edit`
    - `Zone` / `Zone WAF` / `Edit` (the rate-limit and custom WAF rules for the MCP and API hosts)
+   - `Zone` / `Zone Settings` / `Edit` (Full (strict), Always Use HTTPS, minimum TLS, HSTS)
 5. Under **Zone Resources**, set it to **Include → Specific zone → [your domain]**.
 6. Click **Continue to summary** → **Create Token**.
 7. **Copy the token now** — Cloudflare will only show it once.
@@ -882,7 +894,7 @@ The Hub never calls write endpoints — the design forbids write-back to Actual.
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | `SharedArrayBufferMissing` / blank white app | COOP/COEP headers missing or **duplicated** at the proxy | Don't set these headers in Caddy — let Actual set them. Confirm `crossOriginIsolated === true` in the browser console. Check that Cloudflare isn't stripping them. |
-| Browser cert warning / Cloudflare 526 error | SSL mode not *Full (strict)*, or cert/key mismatch on the server | Set zone SSL to **Full (strict)** in Cloudflare. Re-copy `origin.pem`/`origin.key` from `terraform output`. |
+| Browser cert warning / Cloudflare 526 error | SSL mode not *Full (strict)*, or cert/key mismatch on the server | Run `terraform plan`: a change to `cloudflare_zone_settings_override.tls` means the mode drifted, so apply it to restore **Full (strict)**. Re-copy `origin.pem`/`origin.key` from `terraform output`. |
 | Cloudflare **522** (connection timed out) | The DNS record is grey-clouded (DNS-only), so traffic isn't coming from Cloudflare and the origin firewall drops it; or Cloudflare added an IP range you haven't applied | Make sure the record is **proxied** (orange cloud). Run `terraform plan`: an in-place change to `hcloud_firewall.hub` means new Cloudflare ranges, so apply it. See [runbook-origin-firewall.md](runbook-origin-firewall.md). |
 | Cloudflare Access login page loops forever or never appears | Google IdP not added in Zero Trust, or DNS not proxied through Cloudflare | Check Zero Trust → Settings → Authentication for the Google IdP. Confirm the DNS record is **orange-clouded** (proxied), not grey. |
 | Cloudflare shows "Access denied" even for allowed emails | Email not in `family_emails`, or wrong capitalization | Check `family_emails` in the HCP workspace variables; after changing it, start a run and confirm it (`runbook-terraform.md` §3). |

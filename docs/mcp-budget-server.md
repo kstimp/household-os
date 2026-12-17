@@ -664,6 +664,6 @@ CF**, upstream's alternative is CF Access **Managed OAuth** with
 | Startup warning about `OIDC_RESOURCE` vs the advertised `/http` path | `OIDC_RESOURCE` isn't the endpoint URL | Set `OIDC_RESOURCE=https://<mcp_host>/http`. MCP clients check that the metadata's `resource` matches the URL they connect to. |
 | Authenticated, but tool calls return 403 | `AUTH_BUDGET_ACL` matches no claim in the token | Key the entry on the user's email, or on their CF `user_id` (the token `sub`, shown in Zero Trust → Logs → Access). |
 | Duplicate `AUTH_PROVIDER`/`OIDC_*` lines in `mcp.env` | A new block appended without removing the old one | Keep exactly one of each (`grep -c '^AUTH_PROVIDER=' mcp.env` → 1). Don't rely on which duplicate wins. |
-| Cloudflare 526 / cert error | SSL not Full (strict), or wrong origin cert on the box | Set zone SSL to **Full (strict)**; re-copy `mcp-origin.pem`/`.key` from `terraform output`. |
+| Cloudflare 526 / cert error | SSL not Full (strict), or wrong origin cert on the box | Run `terraform plan`; if `cloudflare_zone_settings_override.tls` shows a change, apply it to restore **Full (strict)**; re-copy `mcp-origin.pem`/`.key` from `terraform output`. |
 | `actual-mcp` can't reach Actual | Pointed at the public URL | Must be `http://actual-server:5006` (internal network), not the public domain. |
 | Empty/locked budget data | Missing E2E password | If Actual E2E is on (§10c), set `ACTUAL_BUDGET_PASSWORD` in `mcp.env`. |
