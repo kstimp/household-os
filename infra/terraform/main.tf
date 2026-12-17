@@ -1,8 +1,8 @@
 locals {
-  budget_host     = "${var.budget_subdomain}.${var.domain}"
-  mcp_host        = "${var.mcp_subdomain}.${var.domain}"
-  college_host    = "college.${var.domain}"
-  landing_host    = var.domain # apex — the hub landing page lives at the zone root
+  budget_host  = "${var.budget_subdomain}.${var.domain}"
+  mcp_host     = "${var.mcp_subdomain}.${var.domain}"
+  college_host = "college.${var.domain}"
+  landing_host = var.domain # apex — the hub landing page lives at the zone root
 }
 
 # ---------------------------------------------------------------------------
@@ -451,7 +451,7 @@ resource "cloudflare_zero_trust_access_policy" "mcp_saas_family" {
 }
 
 # ---------------------------------------------------------------------------
-# Edge: rate limiting + WAF custom rules for the token-gated MCP host (issues #35, #48).
+# Edge: rate limiting + WAF custom rules for the token-gated MCP host (issue #35).
 #
 # mcp-budget.* has no Access app; its only gate is an app-level token. actual-mcp-server
 # doesn't throttle inbound requests itself (its SECURITY.md says to rate-limit at the
