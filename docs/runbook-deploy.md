@@ -199,6 +199,20 @@ In the repository, go to **Settings**:
   still worth a look when you next use Claude with your budget. The pipeline only proves the
   server *starts*.
 
+### 2a. Workflow actions are pinned to commit SHAs
+
+Every `uses:` line in `ci.yml` and `deploy.yml` names a full commit SHA, with the version in a
+comment (`actions/checkout@<sha> # v4.4.0`). A tag like `@v4` can be moved by whoever controls
+the action's repo, and the deploy job runs with an OIDC token that reaches the server as root
+over Tailscale SSH. A SHA can't be moved.
+
+- **Updates:** Dependabot (`.github/dependabot.yml`) opens a grouped PR weekly when an action
+  has a new release. Check the release notes linked in the PR before merging, especially for
+  `tailscale/github-action`.
+- **Adding an action:** pin it the same way. To find the SHA for a tag:
+  `git ls-remote --tags https://github.com/<owner>/<repo>.git <tag>` (for an annotated tag,
+  use the `^{}` line).
+
 ## 3 — When a run fails
 
 | Log says | Meaning | Do |
