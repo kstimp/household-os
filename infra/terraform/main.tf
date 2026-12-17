@@ -560,6 +560,45 @@ resource "cloudflare_ruleset" "token_hosts_waf" {
 }
 
 # ---------------------------------------------------------------------------
+# Edge: zone TLS settings (issue #34).
+#
+# Every Caddy site block serves a Cloudflare Origin cert on the assumption that the
+# zone's encryption mode is Full (strict). If it drifted to Flexible, Cloudflare would
+# talk to the origin over plain HTTP on port 80 (still open to Cloudflare ranges,
+# ADR-0007), carrying Access-gated finance data and the mcp-budget / actual-api bearer
+# tokens unencrypted, with no visible error. Owning the settings here makes any
+# dashboard change show up as drift in `terraform plan`.
+#
+# HSTS is zone-wide, so it covers every proxied hostname (all are HTTPS-only already).
+# max_age starts at 1 day; raise it (e.g. to 15552000 = 180 days) once it has been
+# stable for a few weeks. preload stays off: it is close to irreversible.
+#
+# Only the settings listed are managed. On `terraform destroy` this resource puts them
+# back to the values the zone had when it was first applied: that is expected.
+# The API token needs Zone → Zone Settings → Edit (install-actual.md §4b).
+# Provider v5 replaces this resource with one `cloudflare_zone_setting` per setting.
+# ---------------------------------------------------------------------------
+
+resource "cloudflare_zone_settings_override" "tls" {
+  zone_id = var.cloudflare_zone_id
+
+  settings {
+    ssl              = "strict" # Full (strict)
+    always_use_https = "on"
+    min_tls_version  = "1.2"
+    tls_1_3          = "on"
+
+    security_header {
+      enabled            = true
+      max_age            = 86400 # 1 day to start; see above
+      include_subdomains = true
+      preload            = false
+      nosniff            = false # off (the zone default); not part of issue #34
+    }
+  }
+}
+
+# ---------------------------------------------------------------------------
 # Backups: R2 bucket for Litestream (Hub SQLite) + weekly Actual exports.
 # ---------------------------------------------------------------------------
 

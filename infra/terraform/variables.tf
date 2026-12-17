@@ -11,7 +11,8 @@ variable "cloudflare_api_token" {
     Cloudflare API token scoped to: Zone:DNS:Edit, Account:Access (Apps & Policies):Edit,
     Account:Access (Orgs, Identity Providers & Groups):Read (to look up the Google IdP),
     Account:Workers R2 Storage:Edit, Zone:SSL and Certificates:Edit (for the Origin cert),
-    Zone:Zone WAF:Edit (for the edge rate-limit and custom WAF rulesets, issue #35).
+    Zone:Zone WAF:Edit (for the edge rate-limit and custom WAF rulesets, issue #35),
+    Zone:Zone Settings:Edit (for the zone TLS settings: Full strict, HSTS, issue #34).
   EOT
   type        = string
   sensitive   = true
