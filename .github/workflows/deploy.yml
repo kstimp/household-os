@@ -63,12 +63,12 @@ jobs:
             echo "ready=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: steps.setup.outputs.ready == 'true'
 
       - name: Join tailnet
         if: steps.setup.outputs.ready == 'true'
-        uses: tailscale/github-action@v4
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         with:
           # Neither value is secret: the trust policy in Tailscale is what restricts use.
           oauth-client-id: ${{ vars.TS_CLIENT_ID }}

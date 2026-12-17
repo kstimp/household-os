@@ -1,0 +1,16 @@
+# Keeps the SHA-pinned GitHub Actions in .github/workflows/ current (docs/runbook-deploy.md §2a).
+# Actions are pinned to full commit SHAs, not tags: the deploy job gets root on the VPS, and a
+# tag can be moved to different code. Dependabot opens a PR when a new release is out; review
+# it like any other change, because merging it changes what runs with production access.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: chore
+      include: scope
