@@ -1,4 +1,4 @@
-FROM node:20-slim AS builder
+FROM node:24-slim AS builder
 
 # Install build dependencies for better-sqlite3
 RUN apt-get update && apt-get install -y \
@@ -15,7 +15,7 @@ RUN npm ci
 COPY . .
 
 # Runner stage
-FROM node:20-slim
+FROM node:24-slim
 
 WORKDIR /app
 
