@@ -72,8 +72,10 @@ services:
   # Actual HTTP REST API sidecar (jhonderson/actual-http-api). Exposes the full
   # @actual-app/api surface as REST+Swagger so the Hub backend (and any other REST
   # client) can query budget data without embedding the Node library in-process.
-  # See docs/install-actual-http-api.md. Pin the version tag — it should match
-  # actual-server's release (26.x.x tracks Actual Budget 26.x.x).
+  # NOT on the public internet (ADR-0012): no Caddy site block. The Hub uses the compose
+  # network; for your own scripts, `tailscale serve` on the host publishes the loopback
+  # port below to the tailnet only. See docs/install-actual-http-api.md. Pin the version
+  # tag — it should match actual-server's release (26.x.x tracks Actual Budget 26.x.x).
   actual-http-api:
     image: jhonderson/actual-http-api:26.12.1
     restart: unless-stopped
@@ -81,13 +83,16 @@ services:
       - actual-server
     expose:
       - "5007"
+    ports:
+      # Host loopback only, never 0.0.0.0: this is what `tailscale serve` forwards to.
+      - "127.0.0.1:5007:5007"
     env_file:
       - ./actual-http-api.env
     environment:
       # Talk to Actual over the internal network, not the public URL.
       ACTUAL_SERVER_URL: "http://actual-server:5006"
       PORT: "5007"
-      # Disable endpoints that rely on Actual internals — safer for a public endpoint.
+      # Disable endpoints that rely on Actual internals.
       EXPERIMENTAL_OPERATIONS_ENABLED: "false"
     volumes:
       # Own data dir, isolated from the MCP server's synced copy to avoid concurrent
@@ -133,13 +138,11 @@ services:
       BUDGET_HOST: ${BUDGET_HOST:-money.example.com}
       MCP_HOST: ${MCP_HOST:-mcp-budget.example.com}
       COLLEGE_HOST: ${COLLEGE_HOST:-college.example.com}
-      ACTUAL_API_HOST: ${ACTUAL_API_HOST:-actual-api.example.com}
       LANDING_HOST: ${LANDING_HOST:-example.com}
     depends_on:
       - actual-server
       - actual-mcp
       - college-app
-      - actual-http-api
       # Deliberately not `hub`: a Hub failure must not keep Caddy (and Actual) down;
       # Caddy just returns 502 on /api until the Hub is up.
     ports:

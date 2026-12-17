@@ -58,7 +58,6 @@ cat <<EOF | ssh root@$IP "cat > /opt/household-os/actual/.env"
 BUDGET_HOST=$(terraform output -raw budget_host)
 MCP_HOST=$(terraform output -raw mcp_host)
 COLLEGE_HOST=$(terraform output -raw college_host)
-ACTUAL_API_HOST=$(terraform output -raw actual_api_host)
 LANDING_HOST=$(terraform output -raw landing_host)
 EOF
 ssh root@$IP "cat /opt/household-os/actual/.env"
@@ -72,7 +71,6 @@ $IP = (terraform output -raw server_ipv4).Trim()
 BUDGET_HOST=$(terraform output -raw budget_host)
 MCP_HOST=$(terraform output -raw mcp_host)
 COLLEGE_HOST=$(terraform output -raw college_host)
-ACTUAL_API_HOST=$(terraform output -raw actual_api_host)
 LANDING_HOST=$(terraform output -raw landing_host)
 "@ -replace "`r", "" | ssh root@$IP "cat > /opt/household-os/actual/.env"
 ssh root@$IP "cat /opt/household-os/actual/.env"
@@ -133,7 +131,7 @@ Terraform's.
 
    	// Checked on every save: a policy that breaks these is rejected, not applied.
    	"tests": [
-   		{"src": "tag:ci", "accept": ["tag:server:22"], "deny": ["tag:server:443", "tag:server:80"]},
+   		{"src": "tag:ci", "accept": ["tag:server:22"], "deny": ["tag:server:443", "tag:server:80", "tag:server:8443"]},
    	],
    	"sshTests": [
    		{"src": "tag:ci", "dst": ["tag:server"], "accept": ["root"]},
@@ -141,7 +139,9 @@ Terraform's.
    }
    ```
    If you've already customised your policy, merge these keys into it instead of replacing it,
-   and keep the rule that the only grant for `tag:ci` is `tag:server` on `tcp:22`.
+   and keep the rule that the only grant for `tag:ci` is `tag:server` on `tcp:22`. (Port 8443
+   in the test is the tailnet-only actual-http-api, `install-actual-http-api.md` Part 4. CI must
+   never reach it.)
 
    Once the server is tagged it can't *open* connections to your laptops or phones. Replies to
    connections you open still work, and nothing in the stack needs the server to reach your
